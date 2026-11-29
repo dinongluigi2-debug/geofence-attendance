@@ -1,5 +1,6 @@
 import {
     CalendarDays,
+    ClipboardCheck,
     FileSpreadsheet,
     Grid2X2,
     UserRound,
@@ -17,6 +18,11 @@ const items: SidebarLink[] = [
         exact: true,
     },
     { title: 'Users', href: '/admin/users', icon: Users },
+    {
+        title: 'Student Approvals',
+        href: '/admin/account-approvals',
+        icon: ClipboardCheck,
+    },
     {
         title: 'Classes & Schedules',
         href: '/admin/schedules',

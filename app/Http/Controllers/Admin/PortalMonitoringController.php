@@ -138,6 +138,12 @@ class PortalMonitoringController extends Controller
     public function status(Request $request, User $user)
     {
         $data = $request->validate(['status' => ['required', 'in:Active,Inactive']]);
+        if ($user->role === 'student' && strtolower((string) $user->status) !== 'active'
+            && $data['status'] === 'Active'
+            && ($user->cor_document_path || strtolower((string) $user->status) === 'pending'
+                || $user->registration_rejection_reason)) {
+            abort(422, 'Review the student COR and use Student Approvals to approve this registration.');
+        }
         abort_if($request->user()->id === $user->id && $data['status'] === 'Inactive', 422, 'You cannot deactivate your own account.');
         $user->getConnection()->transaction(function () use ($user, $data) {
             $user->update($data);

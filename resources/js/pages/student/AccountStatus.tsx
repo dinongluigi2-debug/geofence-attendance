@@ -1,7 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
 import { LogOut, ShieldCheck } from 'lucide-react';
 
-export default function AccountStatus({ status }: { status: string }) {
+export default function AccountStatus({
+    status,
+    rejectionReason,
+}: {
+    status: string;
+    rejectionReason?: string | null;
+}) {
     const approved = status.toLowerCase() === 'active';
 
     return (
@@ -18,7 +24,9 @@ export default function AccountStatus({ status }: { status: string }) {
                     <p className="mt-3 leading-7 text-gray-700">
                         {approved
                             ? 'Your account is approved. You can continue to the student portal.'
-                            : 'Your account has been created, but student access is not enabled yet. Please contact the CampusTrack administrator and provide your PSU Lubao student details for review. You can sign in again after the administrator approves your account.'}
+                            : rejectionReason
+                              ? `Your registration was not approved. Reason: ${rejectionReason}. Contact the CampusTrack administrator if you need help.`
+                              : 'Your account and Certificate of Registration are awaiting administrator review. You cannot sign in to the student portal until your account is approved. After approval, check your email for a secure, expiring password setup link.'}
                     </p>
                     {approved ? (
                         <Link

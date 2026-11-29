@@ -17,7 +17,7 @@ class StudentMiddleware
         }
 
         $status = strtolower((string) $user->status);
-        abort_if($status === 'inactive', 403, 'This account is inactive.');
+        abort_if($status === 'inactive' && ! $request->routeIs('student.account-status', 'logout'), 403, 'This account is inactive.');
         if ($request->expectsJson()) {
             abort_unless($user->role === 'student', 403);
         }

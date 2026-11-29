@@ -58,6 +58,12 @@ class UserController extends Controller
     public function update(Request $request, User $user)
     {
         $validated = $this->validateUser($request, $user);
+        if ($user->role === 'student' && strtolower((string) $user->status) !== 'active'
+            && strtolower((string) $validated['status']) === 'active'
+            && ($user->cor_document_path || strtolower((string) $user->status) === 'pending'
+                || $user->registration_rejection_reason)) {
+            return back()->withErrors(['status' => 'Review the student COR and use Student Approvals to approve this registration.']);
+        }
         if ($request->user()->id === $user->id) {
             if ($validated['role'] !== 'admin' || $validated['status'] !== 'Active') {
                 return back()->withErrors(['role' => 'You cannot remove your own administrative access.']);

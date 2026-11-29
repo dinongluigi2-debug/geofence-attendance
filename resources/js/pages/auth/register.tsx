@@ -33,6 +33,7 @@ export default function Register() {
 
             <Form
                 {...store.form()}
+                encType="multipart/form-data"
                 resetOnSuccess={['password', 'password_confirmation']}
                 disableWhileProcessing
                 className="flex flex-col gap-6"
@@ -40,6 +41,28 @@ export default function Register() {
                 {({ processing, errors }) => (
                     <>
                         <div className="grid gap-6">
+                            <div className="grid gap-2">
+                                <Label
+                                    htmlFor="cor"
+                                    className="text-base font-semibold text-[#710006]"
+                                >
+                                    Certificate of Registration (COR)
+                                </Label>
+                                <Input
+                                    id="cor"
+                                    type="file"
+                                    name="cor"
+                                    required
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    className="h-auto min-h-12 rounded-2xl border-gray-300 py-3 text-black"
+                                />
+                                <p className="text-sm leading-6 text-gray-500">
+                                    Upload a clear PDF or image, up to 5 MB.
+                                    Only CampusTrack administrators can review
+                                    it.
+                                </p>
+                                <InputError message={errors.cor} />
+                            </div>
                             {/* NAME */}
                             <div className="grid gap-2">
                                 <Label

@@ -20,7 +20,7 @@ class StudentAuthController extends Controller
         if (! $user || ! Hash::check($validated['password'], $user->password)) {
             return response()->json(['message' => 'Invalid email or password'], 401);
         }
-        if ($user->role !== 'student' || $user->status === 'Inactive') {
+        if ($user->role !== 'student' || strtolower((string) $user->status) !== 'active') {
             return response()->json(['message' => 'This account cannot access the student app'], 403);
         }
         // Password-only token login must never bypass enabled two-factor authentication.

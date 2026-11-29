@@ -162,6 +162,14 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
             return;
         }
 
+        if (!(window as WindowWithBarcode).BarcodeDetector) {
+            setCameraMessage(
+                'This browser does not include live QR detection. Use a browser with built-in QR detection or enter the 64-character student code manually below.',
+            );
+
+            return;
+        }
+
         if (!navigator.mediaDevices?.getUserMedia) {
             setCameraMessage(
                 'Camera access is unavailable in this browser. Enter the code manually below.',
@@ -232,7 +240,16 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
 
                         if (codes[0]?.rawValue) {
                             stopCamera();
+
+                            if ('vibrate' in navigator) {
+                                navigator.vibrate(80);
+                            }
+
                             await lookupToken(codes[0].rawValue);
+
+                            setNotice(
+                                'QR code detected and checked for the selected class.',
+                            );
 
                             return;
                         }
@@ -342,7 +359,7 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
                 ref={video}
                 muted
                 playsInline
-                className={`${cameraActive ? 'mt-4 block' : 'hidden'} max-h-72 w-full rounded-xl bg-black object-cover`}
+                className={`${cameraActive ? 'mt-4 block aspect-video max-h-80 w-full rounded-xl bg-black object-contain' : 'hidden'}`}
             />
             {cameraActive && cameraDevices.length > 1 && (
                 <label className="mt-3 block text-sm font-semibold text-slate-700">

@@ -18,8 +18,8 @@ class EnsureActiveAccount
             return redirect()->route('student.account-status');
         }
 
-        abort_if($user && strtolower((string) $user->status) === 'inactive'
-            && ! $request->routeIs('logout'), 403, 'This account is inactive.');
+        abort_if($user && in_array(strtolower((string) $user->status), ['inactive', 'rejected'], true)
+            && ! $request->routeIs('logout', 'student.account-status'), 403, 'This account is inactive.');
 
         return $next($request);
     }

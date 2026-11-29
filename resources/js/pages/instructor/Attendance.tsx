@@ -280,8 +280,9 @@ export default function Attendance() {
                         />
                     ) : (
                         <p className="mt-3 text-sm text-gray-500">
-                            Choose the class being held before opening the
-                            scanner.
+                            {qrSchedules.length
+                                ? 'Choose the class being held before opening the scanner.'
+                                : 'QR verification appears here only while one of your classes has an active attendance session.'}
                         </p>
                     )}
                 </section>

@@ -137,7 +137,7 @@ export default function Login({
                         {/* REGISTER */}
                         {canRegister && (
                             <div className="text-center text-sm text-gray-600">
-                                Don't have an account?{' '}
+                                Need a student account?{' '}
                                 <TextLink
                                     href={register()}
                                     tabIndex={5}

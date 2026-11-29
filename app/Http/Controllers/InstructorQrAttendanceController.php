@@ -35,6 +35,7 @@ class InstructorQrAttendanceController extends Controller
 
         $now = now(config('app.timezone'));
         $session = $this->activeSession($schedule, $now);
+        abort_unless($session, 422, 'QR verification is available only during an active attendance session for this class.');
         $history = Attendance::query()
             ->where('schedule_id', $schedule->id)
             ->where('student_id', $student->id)
@@ -72,12 +73,11 @@ class InstructorQrAttendanceController extends Controller
                 'section' => $enrollment->pivot->section ?: $student->section ?: 'Not assigned',
             ],
             'history' => $history,
-            'canRecord' => (bool) $session && ! $attendanceExists && $schedule->recording
-                && in_array($schedule->status, ['Scheduled', 'Ongoing'], true),
+            'canRecord' => ! $attendanceExists,
             'recordedToday' => $attendanceExists,
             'sessionDate' => $session[0] ?? null,
             'message' => $attendanceExists ? 'An attendance record already exists for this session.'
-                : (! $session ? 'Attendance can only be recorded during this class session.' : null),
+                : null,
         ]);
     }
 

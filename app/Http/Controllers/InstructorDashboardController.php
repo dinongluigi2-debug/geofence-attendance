@@ -680,9 +680,9 @@ class InstructorDashboardController extends Controller
                             'users.status'
                         )
                         ->orWhereRaw(
-                            'LOWER(users.status) != ?',
+                            'LOWER(users.status) = ?',
                             [
-                                'inactive',
+                                'active',
                             ]
                         );
                 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -35,6 +36,7 @@ class User extends Authenticatable
         'adviser_id',
         'status',
         'profile_picture', 'phone', 'employee_id', 'department', 'assigned_area',
+        'cor_document_path', 'registration_reviewed_by', 'registration_reviewed_at', 'registration_rejection_reason', 'registration_review_notes',
     ];
 
     protected $appends = ['profile_picture_url'];
@@ -46,6 +48,7 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'student_qr_token_hash', 'student_qr_token_encrypted', 'student_qr_revoked_at', 'student_qr_expires_at',
+        'cor_document_path', 'registration_reviewed_by', 'registration_reviewed_at', 'registration_rejection_reason', 'registration_review_notes',
     ];
 
     protected function casts(): array
@@ -53,6 +56,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'student_qr_expires_at' => 'datetime',
+            'registration_reviewed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -196,5 +200,10 @@ class User extends Authenticatable
             StudentRegistration::class,
             'student_id'
         );
+    }
+
+    public function registrationReviewer(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'registration_reviewed_by');
     }
 }

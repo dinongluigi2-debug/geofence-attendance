@@ -22,7 +22,20 @@ class GuardDashboardController extends Controller
 
         $classes = $schedules
             ->map(function (Schedule $schedule) use ($now): array {
-                $students = $schedule->registeredStudents->sortBy('name');
+                $students = $schedule->registeredStudents
+                    ->filter(function ($student) use ($schedule): bool {
+                        if ($student->role !== 'student' || strtolower((string) $student->status) !== 'active') {
+                            return false;
+                        }
+                        if ($student->pivot->status && strtolower((string) $student->pivot->status) !== 'active') {
+                            return false;
+                        }
+                        $section = $student->pivot->section ?: $student->section;
+
+                        return blank($schedule->section)
+                            || strtolower(trim((string) $section)) === strtolower(trim((string) $schedule->section));
+                    })
+                    ->sortBy('name');
 
                 return [
                     'id' => $schedule->id,
@@ -58,9 +71,14 @@ class GuardDashboardController extends Controller
                 if ($student->role !== 'student' || $student->status !== 'Active') {
                     return false;
                 }
+                if ($student->pivot->status && strtolower((string) $student->pivot->status) !== 'active') {
+                    return false;
+                }
+
+                $enrolledSection = $student->pivot->section ?: $student->section;
 
                 return blank($schedule->section) ||
-                    strtolower(trim((string) $student->section)) === strtolower(trim((string) $schedule->section));
+                    strtolower(trim((string) $enrolledSection)) === strtolower(trim((string) $schedule->section));
             });
         $studentIds = $students->pluck('id');
 

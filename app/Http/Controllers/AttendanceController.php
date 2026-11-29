@@ -35,9 +35,11 @@ class AttendanceController extends Controller
             ->where(fn ($query) => $query->where('user_id', $request->user()->id)
                 ->orWhere('instructor_id', $request->user()->id));
         app(AttendanceAutoService::class)->process(clone $instructorSchedules);
+        $attendanceSessions = app(AttendanceAutoService::class);
 
         return Inertia::render('instructor/Attendance', [
-            'qrSchedules' => (clone $instructorSchedules)->orderBy('start_time')->get()
+            'qrSchedules' => (clone $instructorSchedules)->where('recording', true)->whereIn('status', ['Scheduled', 'Ongoing'])->orderBy('start_time')->get()
+                ->filter(fn (Schedule $schedule) => $attendanceSessions->checkInSession($schedule, now(config('app.timezone'))) !== null)
                 ->map(fn (Schedule $schedule) => [
                     'id' => $schedule->id,
                     'name' => $schedule->subject,

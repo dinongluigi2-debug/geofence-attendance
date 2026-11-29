@@ -22,6 +22,8 @@ The frontend install blocker appears tied to the local Windows filesystem or a p
 
 ## Required before public launch
 
+- Student public sign-up requires a COR upload (PDF/JPG/PNG, up to 5 MB). Set PHP's `upload_max_filesize` to at least 5 MB and `post_max_size` above 5 MB. Files are stored on Laravel's private local disk under `storage/app/private/student-cor`; keep that directory writable by PHP and outside the public web root. Apply the account-review migration before accepting sign-ups.
+- Approval sends Laravel's password reset notification as a secure password setup link. Configure working SMTP credentials and a verified sender; `.env.example` uses the `log` mailer and will not deliver messages. The link lifetime follows the configured password broker expiry (60 minutes by default).
 - Create the server `.env` from `.env.production.example` and replace all database and SMTP placeholders with real credentials. Never commit this file or its secrets.
 - Set the production environment, disable debug, set the real HTTPS URL, secure session cookies, and configure a verified sender address.
 - Exclude `public/hot`; deploy `public/build` and the complete intended application source with both lockfiles.

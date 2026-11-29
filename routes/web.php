@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminReportController;
 use App\Http\Controllers\Admin\AdminScheduleController;
 use App\Http\Controllers\Admin\PortalMonitoringController;
+use App\Http\Controllers\Admin\StudentAccountApprovalController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AdvisoryStudentsController;
 use App\Http\Controllers\AttendanceController;
@@ -528,6 +529,7 @@ Route::middleware([
     ->group(function () {
         Route::get('/account-status', fn (Request $request) => Inertia::render('student/AccountStatus', [
             'status' => strtolower((string) $request->user()->status),
+            'rejectionReason' => $request->user()->registration_rejection_reason,
         ]))->name('account-status');
         Route::get('/registration', [StudentRegistrationController::class, 'index'])->name('registration.index');
         Route::post('/registration/validate', [StudentRegistrationController::class, 'validateToken'])->name('registration.validate');
@@ -692,6 +694,11 @@ foreach (['admin', 'instructor', 'student', 'guard'] as $portalRole) {
         ->middleware(['auth', $portalRole])->name($portalRole.'.profile.picture');
 }
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/account-approvals', [StudentAccountApprovalController::class, 'index'])->name('account-approvals');
+    Route::get('/account-approvals/{student}/cor', [StudentAccountApprovalController::class, 'cor'])->whereNumber('student')->name('account-approvals.cor');
+    Route::post('/account-approvals/{student}/approve', [StudentAccountApprovalController::class, 'approve'])->whereNumber('student')->name('account-approvals.approve');
+    Route::post('/account-approvals/{student}/reject', [StudentAccountApprovalController::class, 'reject'])->whereNumber('student')->name('account-approvals.reject');
+    Route::post('/account-approvals/{student}/resend', [StudentAccountApprovalController::class, 'resend'])->whereNumber('student')->name('account-approvals.resend');
     Route::get('/classes', [PortalMonitoringController::class, 'classes'])->name('classes');
     Route::get('/attendance-monitoring', [PortalMonitoringController::class, 'attendance'])->name('attendance-monitoring');
     Route::get('/activity-logs', [PortalMonitoringController::class, 'activity'])->name('activity-logs');

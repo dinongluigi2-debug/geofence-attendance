@@ -30,7 +30,7 @@ interface WelcomeProps {
 
 const systemFeatures = [
     {
-        title: 'GPS Location Tracking',
+        title: 'GPS Attendance Check-In',
         icon: MapPin,
     },
     {
@@ -145,7 +145,7 @@ export default function Welcome({ canRegister = true }: WelcomeProps) {
                                                 href={register()}
                                                 className="inline-flex min-h-13 items-center justify-center rounded-2xl border border-white/30 bg-transparent px-8 py-4 text-base font-bold text-white transition hover:bg-white/10"
                                             >
-                                                Register
+                                                Create student account
                                             </Link>
                                         )}
                                     </>
