@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
-use App\Models\Schedule;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,37 +30,9 @@ class StudentAttendanceController extends Controller
         */
 
         $registeredScheduleIds = $student
-            ->registeredSchedules()
+            ->activeRegisteredSchedules()
             ->pluck('schedules.id');
-
-        $sectionScheduleIds = collect();
-
-        if (
-            $student->section !== null &&
-            trim((string) $student->section) !== ''
-        ) {
-            $section = trim(
-                (string) $student->section
-            );
-
-            $sectionScheduleIds =
-                Schedule::query()
-                    ->where(function ($query) use ($section) {
-                        $query
-                            ->whereRaw(
-                                'LOWER(TRIM(section)) = ?',
-                                [strtolower($section)]
-                            )
-                            ->orWhereNull('section');
-                    })
-                    ->pluck('id');
-        }
-
-        $allowedScheduleIds =
-            $registeredScheduleIds
-                ->concat($sectionScheduleIds)
-                ->unique()
-                ->values();
+        $allowedScheduleIds = $registeredScheduleIds->unique()->values();
 
         /*
         |--------------------------------------------------------------------------

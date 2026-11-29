@@ -36,7 +36,9 @@ class UserController extends Controller
             'year' => ['nullable', 'string', 'max:100'],
             'section' => ['nullable', 'string', 'max:100'],
             'adviser' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', 'in:Active,Inactive'],
+            'status' => ['required', Rule::in($request->input('role') === 'student'
+                ? ['Pending', 'Active', 'Inactive']
+                : ['Active', 'Inactive'])],
         ]);
         if (array_key_exists('adviser', $validated) && (! $user || $validated['adviser'] !== $user->adviser)) {
             $matches = User::where('role', 'instructor')->where('name', $validated['adviser'])->pluck('id');

@@ -14,7 +14,7 @@ class AdminDashboardController extends Controller
     public function index()
     {
         $now = now('Asia/Manila');
-        $week = Attendance::query()->where(function ($query) use ($now) {
+        $week = Attendance::query()->whereHas('student', fn ($query) => $query->where('role', 'student')->whereRaw('LOWER(status) = ?', ['active']))->where(function ($query) use ($now) {
             $query->where(function ($query) use ($now) {
                 $query->whereDate('attendance_date', '>=', $now->copy()->startOfWeek())
                     ->whereDate('attendance_date', '<=', $now);
@@ -42,8 +42,8 @@ class AdminDashboardController extends Controller
 
         return Inertia::render('admin/Dashboard', [
             'stats' => [
-                'totalStudents' => User::where('role', 'student')->count(),
-                'totalInstructors' => User::where('role', 'instructor')->count(),
+                'totalStudents' => User::where('role', 'student')->whereRaw('LOWER(status) = ?', ['active'])->count(),
+                'totalInstructors' => User::where('role', 'instructor')->whereRaw('LOWER(status) = ?', ['active'])->count(),
                 'presentToday' => $today->filter(fn ($record) => in_array(strtolower($record->status), ['present', 'late'], true))->pluck('student_id')->unique()->count(),
                 'totalClasses' => Schedule::count(),
                 'activeClasses' => Schedule::whereIn('status', ['Scheduled', 'Ongoing'])->count(),
@@ -61,8 +61,8 @@ class AdminDashboardController extends Controller
                 'time' => ($record->time_in ?? $record->created_at)->format('Y-m-d H:i'),
             ]),
             'weeklyAttendance' => $weeklyAttendance,
-            'studentsPerCourse' => User::where('role', 'student')->selectRaw("COALESCE(NULLIF(course, ''), 'Not set') as label, COUNT(*) as count")->groupBy('course')->get(),
-            'studentsPerYear' => User::where('role', 'student')->selectRaw("COALESCE(NULLIF(year, ''), 'Not set') as label, COUNT(*) as count")->groupBy('year')->get(),
+            'studentsPerCourse' => User::where('role', 'student')->whereRaw('LOWER(status) = ?', ['active'])->selectRaw("COALESCE(NULLIF(course, ''), 'Not set') as label, COUNT(*) as count")->groupBy('course')->get(),
+            'studentsPerYear' => User::where('role', 'student')->whereRaw('LOWER(status) = ?', ['active'])->selectRaw("COALESCE(NULLIF(year, ''), 'Not set') as label, COUNT(*) as count")->groupBy('year')->get(),
             'todayOverview' => [
                 ['label' => 'Present', 'count' => $today->where('status', 'Present')->count()],
                 ['label' => 'Late', 'count' => $today->where('status', 'Late')->count()],

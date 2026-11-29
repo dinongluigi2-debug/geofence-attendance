@@ -496,7 +496,7 @@ export default function Attendance({
                 <div className="sticky top-0 z-40 flex h-[58px] items-center justify-end border-b border-gray-200 bg-white px-7 shadow-sm">
                     <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
                         <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                        GPS Tracking Active
+                        Location requested only during student check-in
                     </div>
                 </div>
 

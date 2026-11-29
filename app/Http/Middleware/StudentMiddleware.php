@@ -16,7 +16,8 @@ class StudentMiddleware
             return redirect()->route('login');
         }
 
-        abort_if(strtolower((string) $user->status) === 'inactive', 403, 'This account is inactive.');
+        $status = strtolower((string) $user->status);
+        abort_if($status === 'inactive', 403, 'This account is inactive.');
         if ($request->expectsJson()) {
             abort_unless($user->role === 'student', 403);
         }
@@ -30,6 +31,14 @@ class StudentMiddleware
                 'instructor' => redirect()->route('dashboard'),
                 default => redirect()->route('home'),
             };
+        }
+
+        if ($status === 'pending' && $request->expectsJson()) {
+            abort(403, 'Student account approval is pending.');
+        }
+
+        if ($status === 'pending' && ! $request->routeIs('student.account-status')) {
+            return redirect()->route('student.account-status');
         }
 
         return $next($request);

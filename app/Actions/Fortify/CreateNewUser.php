@@ -45,6 +45,7 @@ class CreateNewUser implements CreatesNewUsers
             ),
 
             'role' => 'student',
+            'status' => 'Pending',
 
         ]);
 

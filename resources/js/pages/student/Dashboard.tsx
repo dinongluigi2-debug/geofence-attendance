@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import ProfileAvatar from '@/components/profile-avatar';
 import { useLiveLocation } from '@/hooks/use-live-location';
@@ -176,20 +176,11 @@ function StudentDashboardContent({
     |--------------------------------------------------------------------------
     */
 
-    const { tracking, position, gpsError, toggleTracking } = useLiveLocation();
+    const { tracking, position, gpsError, requestLocation, clearLocation } =
+        useLiveLocation();
     const latitude = position?.latitude ?? null;
     const longitude = position?.longitude ?? null;
     const accuracy = position?.accuracy ?? null;
-    const mounted = useRef(false);
-
-    useEffect(() => {
-        mounted.current = true;
-
-        return () => {
-            mounted.current = false;
-        };
-    }, []);
-
     /*
     |--------------------------------------------------------------------------
     | Attendance Save State
@@ -217,18 +208,6 @@ function StudentDashboardContent({
     const [attendanceError, setAttendanceError] = useState<string | null>(null);
 
     const [savingAttendance, setSavingAttendance] = useState(false);
-
-    /*
-     * Prevent watchPosition from repeatedly
-     * submitting the same attendance.
-     */
-    const attendanceRequestInProgress = useRef(false);
-
-    const attendanceSubmitted = useRef(Boolean(currentClass?.check_in));
-
-    const submittedScheduleId = useRef<number | null>(
-        currentClass?.check_in ? (currentClass?.schedule_id ?? null) : null,
-    );
 
     /*
     |--------------------------------------------------------------------------
@@ -308,10 +287,23 @@ function StudentDashboardContent({
         currentClass?.geofence_radius_meters,
     ]);
 
-    const computedInsideGeofence =
-        geofenceDistance === null
-            ? null
-            : geofenceDistance <= Number(currentClass?.geofence_radius_meters);
+    const computedInsideGeofence = (() => {
+        const radius = toNumber(currentClass?.geofence_radius_meters);
+
+        if (geofenceDistance === null || radius === null || accuracy === null) {
+            return null;
+        }
+
+        if (geofenceDistance + accuracy <= radius) {
+            return true;
+        }
+
+        if (geofenceDistance - accuracy > radius) {
+            return false;
+        }
+
+        return null;
+    })();
 
     /*
     |--------------------------------------------------------------------------
@@ -380,149 +372,63 @@ function StudentDashboardContent({
         return data;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Automatically Check In
-    |--------------------------------------------------------------------------
-    |
-    | IMPORTANT:
-    |
-    | Being inside the geofence is NOT enough to show
-    | "Attendance Confirmed".
-    |
-    | Laravel must successfully save the attendance first.
-    |
-    */
-
-    useEffect(() => {
+    async function handleGPSCheckIn() {
         const scheduleId = currentClass?.schedule_id;
 
         if (
-            !tracking ||
             !hasCurrentClass ||
             !scheduleId ||
             currentClass?.recording === false ||
-            latitude === null ||
-            longitude === null ||
-            accuracy === null ||
-            accuracy > 50 ||
-            computedInsideGeofence !== true
+            attendanceSaved ||
+            savingAttendance
         ) {
             return;
         }
 
-        /*
-         * Attendance already exists from server.
-         */
-        if (currentClass?.check_in) {
-            attendanceSubmitted.current = true;
+        setSavingAttendance(true);
+        setAttendanceError(null);
+        setAttendanceMessage(null);
 
-            submittedScheduleId.current = scheduleId;
+        try {
+            const fix = await requestLocation();
 
-            return;
-        }
-
-        /*
-         * We already successfully submitted
-         * this exact schedule.
-         */
-        if (
-            attendanceSubmitted.current &&
-            submittedScheduleId.current === scheduleId
-        ) {
-            return;
-        }
-
-        /*
-         * A request is already running.
-         */
-        if (attendanceRequestInProgress.current) {
-            return;
-        }
-
-        const checkIn = async () => {
-            attendanceRequestInProgress.current = true;
-
-            setSavingAttendance(true);
-
-            setAttendanceError(null);
-
-            setAttendanceMessage('Confirming attendance...');
-
-            try {
-                const result = await saveAttendance(
-                    scheduleId,
-                    latitude,
-                    longitude,
-                    accuracy,
-                );
-
-                if (!mounted.current) {
-                    return;
-                }
-
-                /*
-                 * Only after Laravel returns success
-                 * do we mark attendance as confirmed.
-                 */
-                attendanceSubmitted.current = true;
-
-                submittedScheduleId.current = scheduleId;
-
-                setAttendanceSaved(true);
-
-                setAttendanceStatus(result.status ?? 'present');
-
-                setSavedCheckIn(result.time_in ?? null);
-
-                setAttendanceMessage(result.message || 'Attendance confirmed.');
-
-                setAttendanceError(null);
-            } catch (error) {
-                if (!mounted.current) {
-                    return;
-                }
-
-                attendanceSubmitted.current = false;
-
-                submittedScheduleId.current = null;
-
-                setAttendanceSaved(false);
-
-                setAttendanceStatus(null);
-
-                setAttendanceMessage(null);
-
+            if (!fix) {
                 setAttendanceError(
-                    error instanceof Error
-                        ? error.message
-                        : 'Unable to record attendance.',
+                    'Location was not available. Ask your instructor to verify your attendance with QR.',
                 );
-            } finally {
-                attendanceRequestInProgress.current = false;
 
-                if (mounted.current) {
-                    setSavingAttendance(false);
-                }
+                return;
             }
-        };
 
-        void checkIn();
-    }, [
-        tracking,
-        hasCurrentClass,
+            if (fix.accuracy > 50) {
+                setAttendanceError(
+                    'GPS accuracy is too low to verify your location. Ask your instructor to use QR verification.',
+                );
 
-        currentClass?.schedule_id,
-        currentClass?.recording,
+                return;
+            }
 
-        currentClass?.check_in,
-
-        latitude,
-        longitude,
-
-        computedInsideGeofence,
-        accuracy,
-    ]);
+            const result = await saveAttendance(
+                scheduleId,
+                fix.latitude,
+                fix.longitude,
+                fix.accuracy,
+            );
+            setAttendanceSaved(true);
+            setAttendanceStatus(result.status ?? 'present');
+            setSavedCheckIn(result.time_in ?? null);
+            setAttendanceMessage(result.message || 'Attendance confirmed.');
+        } catch (error) {
+            setAttendanceError(
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to record attendance.',
+            );
+        } finally {
+            clearLocation();
+            setSavingAttendance(false);
+        }
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -580,14 +486,14 @@ function StudentDashboardContent({
         ? attendanceMessage || 'Your attendance has been recorded.'
         : savingAttendance
           ? 'Saving your attendance...'
-          : computedInsideGeofence === null
-            ? 'A live location and configured class geofence are required.'
-            : accuracy !== null && accuracy > 50
-              ? 'Waiting for a more accurate GPS signal before confirming attendance.'
-              : computedInsideGeofence
-                ? attendanceError ||
-                  'You are inside the classroom geofence. Waiting for attendance confirmation.'
-                : 'Move inside the classroom geofence to confirm attendance';
+          : attendanceError ||
+            (position
+                ? computedInsideGeofence === null
+                    ? 'GPS accuracy cannot confidently confirm that you are inside the geofence. Use instructor QR verification.'
+                    : computedInsideGeofence
+                      ? 'GPS confirms you are inside the class geofence.'
+                      : 'GPS places you outside the class geofence. Use instructor QR verification if you are physically in class.'
+                : 'Tap “Check in with GPS” to request a one-time location fix for this active class.');
 
     const geofenceSuccess = attendanceSaved;
 
@@ -872,7 +778,7 @@ function StudentDashboardContent({
 
                                     <div className="min-w-0">
                                         <h3 className="font-bold text-gray-950 sm:text-lg">
-                                            GPS Tracking
+                                            GPS Check-in
                                         </h3>
 
                                         <p className="mt-0.5 font-mono text-[11px] leading-5 break-words text-gray-700 sm:text-sm">
@@ -881,7 +787,7 @@ function StudentDashboardContent({
                                                 ? `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`
                                                 : tracking && !gpsError
                                                   ? 'Getting your location...'
-                                                  : 'Location unavailable'}
+                                                  : 'No location requested'}
                                         </p>
 
                                         <p
@@ -890,11 +796,11 @@ function StudentDashboardContent({
                                         >
                                             {gpsError
                                                 ? 'GPS unavailable'
-                                                : !tracking
-                                                  ? 'GPS Off'
+                                                : tracking
+                                                  ? 'Requesting one-time location...'
                                                   : position
-                                                    ? 'GPS Active'
-                                                    : 'Getting your location...'}
+                                                    ? 'Location fix received'
+                                                    : 'Location is off until check-in'}
                                         </p>
                                         {accuracy !== null && (
                                             <p className="mt-1 text-xs text-gray-700">
@@ -953,22 +859,21 @@ function StudentDashboardContent({
 
                                 <button
                                     type="button"
-                                    onClick={toggleTracking}
-                                    aria-pressed={tracking}
-                                    aria-label="Toggle GPS tracking"
-                                    className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${
-                                        tracking
-                                            ? 'bg-emerald-500'
-                                            : 'bg-gray-300'
-                                    }`}
+                                    onClick={() => void handleGPSCheckIn()}
+                                    disabled={
+                                        !hasCurrentClass ||
+                                        currentClass?.recording === false ||
+                                        attendanceSaved ||
+                                        tracking ||
+                                        savingAttendance
+                                    }
+                                    className="shrink-0 rounded-xl bg-[#970027] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
                                 >
-                                    <span
-                                        className={`absolute top-1 left-0 h-6 w-6 rounded-full bg-white shadow transition-transform ${
-                                            tracking
-                                                ? 'translate-x-7'
-                                                : 'translate-x-1'
-                                        }`}
-                                    />
+                                    {attendanceSaved
+                                        ? 'Recorded'
+                                        : tracking || savingAttendance
+                                          ? 'Checking…'
+                                          : 'Check in with GPS'}
                                 </button>
                             </div>
                         </div>

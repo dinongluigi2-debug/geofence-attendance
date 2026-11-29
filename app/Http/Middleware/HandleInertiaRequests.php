@@ -46,6 +46,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'studentNotifications' => fn () => $request->user()?->role === 'student'
+                && strtolower((string) $request->user()?->status) === 'active'
                 ? app(StudentNotificationService::class)->feed($request->user())['notifications']
                 : [],
         ];

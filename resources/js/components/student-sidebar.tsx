@@ -28,7 +28,7 @@ const items = [
         icon: ClipboardList,
     },
     {
-        label: 'Student Registration',
+        label: 'Complete Student Profile',
         href: '/student/registration',
         icon: UserRound,
     },
@@ -57,9 +57,7 @@ export default function StudentSidebar() {
                             className="size-11 shrink-0 rounded-full object-contain group-data-[collapsible=icon]:size-8"
                         />
                         <span className="group-data-[collapsible=icon]:hidden">
-                            <span className="block font-bold">
-                                CampusTrack
-                            </span>
+                            <span className="block font-bold">CampusTrack</span>
                             <span className="mt-1 block text-xs font-semibold tracking-wider text-pink-200 uppercase">
                                 Student Portal
                             </span>

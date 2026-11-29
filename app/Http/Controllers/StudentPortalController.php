@@ -15,11 +15,7 @@ class StudentPortalController extends Controller
     /**
      * Student schedule page.
      *
-     * Classes are taken from:
-     * 1. Classes explicitly registered by the student
-     * 2. Classes assigned to the student's section
-     *
-     * Duplicate classes are removed automatically.
+     * Classes come from the student's active class enrollments.
      */
     public function schedules(Request $request): Response
     {
@@ -32,7 +28,7 @@ class StudentPortalController extends Controller
         */
 
         $registeredSchedules = $student
-            ->registeredSchedules()
+            ->activeRegisteredSchedules()
             ->get([
                 'schedules.id',
                 'schedules.subject',
@@ -44,54 +40,7 @@ class StudentPortalController extends Controller
                 'schedules.days',
             ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Section classes
-        |--------------------------------------------------------------------------
-        |
-        | This makes sure a class still appears when the instructor created it
-        | for the student's section even if the registration pivot is missing.
-        |
-        */
-
-        $sectionSchedules = collect();
-
-        if (
-            $student->section !== null &&
-            trim((string) $student->section) !== ''
-        ) {
-            $section = trim((string) $student->section);
-
-            $sectionSchedules = Schedule::query()
-                ->where(function ($query) use ($section) {
-                    $query
-                        ->whereRaw(
-                            'LOWER(TRIM(section)) = ?',
-                            [strtolower($section)]
-                        )
-                        ->orWhereNull('section');
-                })
-                ->get([
-                    'id',
-                    'subject',
-                    'section',
-                    'instructor',
-                    'start_time',
-                    'end_time',
-                    'location',
-                    'days',
-                ]);
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Combine classes
-        |--------------------------------------------------------------------------
-        */
-
         $schedules = $registeredSchedules
-            ->concat($sectionSchedules)
-            ->unique('id')
             ->sortBy(function (Schedule $schedule) {
                 return sprintf(
                     '%s-%s',

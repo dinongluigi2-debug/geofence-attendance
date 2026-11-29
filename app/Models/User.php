@@ -130,6 +130,15 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    /** Classes this student is actively enrolled in (legacy null status remains active). */
+    public function activeRegisteredSchedules(): BelongsToMany
+    {
+        return $this->registeredSchedules()->where(function ($query): void {
+            $query->whereNull('schedule_student.status')
+                ->orWhereRaw('LOWER(schedule_student.status) = ?', ['active']);
+        });
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Attendance

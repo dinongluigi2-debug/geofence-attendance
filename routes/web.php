@@ -23,7 +23,9 @@ use App\Http\Controllers\StudentDashboardController;
 use App\Http\Controllers\StudentNotificationController;
 use App\Http\Controllers\StudentPortalController;
 use App\Http\Controllers\StudentRegistrationController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 use Laravel\Fortify\Features;
 
 /*
@@ -524,6 +526,9 @@ Route::middleware([
     ->prefix('student')
     ->name('student.')
     ->group(function () {
+        Route::get('/account-status', fn (Request $request) => Inertia::render('student/AccountStatus', [
+            'status' => strtolower((string) $request->user()->status),
+        ]))->name('account-status');
         Route::get('/registration', [StudentRegistrationController::class, 'index'])->name('registration.index');
         Route::post('/registration/validate', [StudentRegistrationController::class, 'validateToken'])->name('registration.validate');
         Route::post('/registration', [StudentRegistrationController::class, 'storeFromPortal'])->name('registration.store');

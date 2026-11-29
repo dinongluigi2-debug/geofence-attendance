@@ -22,7 +22,12 @@ export default function Register() {
                 </h1>
 
                 <p className="mt-3 text-base text-gray-500">
-                    Create your account
+                    Create a student account
+                </p>
+                <p className="mt-2 text-sm leading-6 text-gray-500">
+                    New accounts remain pending until a CampusTrack
+                    administrator reviews and approves them. Registration does
+                    not verify PSU student identity.
                 </p>
             </div>
 

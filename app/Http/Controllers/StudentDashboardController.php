@@ -6,9 +6,9 @@ use App\Models\Attendance;
 use App\Models\Schedule;
 use App\Services\AttendanceAutoService;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -65,60 +65,8 @@ class StudentDashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $registeredSchedules = $user
-            ->registeredSchedules()
-            ->get();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Student section classes
-        |--------------------------------------------------------------------------
-        */
-
-        $sectionSchedules = collect();
-
-        if (
-            $user->section !== null &&
-            trim((string) $user->section) !== ''
-        ) {
-            $section =
-                trim((string) $user->section);
-
-            $sectionSchedules =
-                Schedule::query()
-                    ->where(function (
-                        $query
-                    ) use ($section) {
-                        $query
-                            ->whereRaw(
-                                'LOWER(TRIM(section)) = ?',
-                                [
-                                    strtolower(
-                                        $section
-                                    ),
-                                ]
-                            )
-                            ->orWhereNull(
-                                'section'
-                            );
-                    })
-                    ->get();
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | All classes belonging to student
-        |--------------------------------------------------------------------------
-        */
-
-        $studentSchedules =
-            $registeredSchedules
-                ->concat(
-                    $sectionSchedules
-                )
-                ->unique('id')
-                ->sortBy('start_time')
-                ->values();
+        $registeredSchedules = $user->activeRegisteredSchedules()->get();
+        $studentSchedules = $registeredSchedules->sortBy('start_time')->values();
 
         /*
         |--------------------------------------------------------------------------
@@ -170,7 +118,9 @@ class StudentDashboardController extends Controller
         $attendanceService = app(AttendanceAutoService::class);
         $currentSchedule = $registeredSchedules
             ->filter(fn (Schedule $schedule) => in_array($schedule->status, ['Scheduled', 'Ongoing'], true)
-                && $schedule->registeredStudents()->where('users.id', $user->id)->wherePivot('status', 'active')->exists())
+                && $schedule->registeredStudents()->where('users.id', $user->id)->where(function ($query): void {
+                    $query->whereNull('schedule_student.status')->orWhereRaw('LOWER(schedule_student.status) = ?', ['active']);
+                })->exists())
             ->sortByDesc('recording')
             ->first(fn (Schedule $schedule) => $attendanceService->checkInSession($schedule, $now) !== null);
         $sessionDate = $currentSchedule

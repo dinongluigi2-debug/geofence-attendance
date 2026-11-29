@@ -11,7 +11,7 @@ class StudentDashboardController extends Controller
     {
         $student = $request->user();
         $now = now('Asia/Manila');
-        $currentClass = $student->registeredSchedules()->get()->first(fn ($schedule) => in_array($now->format('l'), $schedule->days ?? [], true)
+        $currentClass = $student->activeRegisteredSchedules()->get()->first(fn ($schedule) => in_array($now->format('l'), $schedule->days ?? [], true)
             && $schedule->start_time <= $now->format('H:i:s')
             && $schedule->end_time >= $now->format('H:i:s')
         );

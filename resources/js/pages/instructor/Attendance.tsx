@@ -14,8 +14,8 @@ import {
     XCircle,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { csvCell } from '@/lib/csv';
 import QrAttendance from '@/components/instructor/qr-attendance';
+import { csvCell } from '@/lib/csv';
 
 type Status = 'Present' | 'Absent' | 'Late';
 type AttendanceRecord = {

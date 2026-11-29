@@ -24,128 +24,109 @@ function availabilityError(): string | null {
 }
 
 export function useLiveLocation() {
-    // Never hydrate the current position from props, storage, or attendance records.
-    const [tracking, setTracking] = useState(true);
+    const [tracking, setTracking] = useState(false);
     const [position, setPosition] = useState<LivePosition | null>(null);
-    const [gpsError, setGpsError] = useState<string | null>(availabilityError);
-    const stopWatch = useRef<(() => void) | null>(null);
+    const [gpsError, setGpsError] = useState<string | null>(null);
+    const requestId = useRef(0);
+    const cancelPending = useRef<(() => void) | null>(null);
 
-    useEffect(() => {
-        if (!tracking || availabilityError()) {
-            return;
+    useEffect(
+        () => () => {
+            requestId.current += 1;
+            cancelPending.current?.();
+            cancelPending.current = null;
+        },
+        [],
+    );
+
+    async function requestLocation(): Promise<LivePosition | null> {
+        const unavailable = availabilityError();
+        setPosition(null);
+        setGpsError(unavailable);
+
+        if (unavailable) {
+            return null;
         }
 
-        const geolocation = navigator.geolocation;
-        let active = true;
-        const requestedAt = Date.now();
-        let lastTimestamp = requestedAt;
-        let watchId: number | null = null;
-        const stop = () => {
-            active = false;
-
-            if (watchId !== null) {
-                geolocation.clearWatch(watchId);
-                watchId = null;
-            }
-        };
-        stopWatch.current = stop;
-
-        const fail = (message: string) => {
-            setPosition(null);
-            setGpsError(message);
-        };
+        setTracking(true);
+        const currentRequest = ++requestId.current;
+        let cancel!: () => void;
+        const cancelled = new Promise<null>((resolve) => {
+            cancel = () => resolve(null);
+        });
+        cancelPending.current = cancel;
 
         try {
-            watchId = geolocation.watchPosition(
-                (result) => {
-                    if (!active) {
-                        return;
-                    }
-
-                    const { latitude, longitude, accuracy } = result.coords;
-
-                    if (
-                        !Number.isFinite(latitude) ||
-                        Math.abs(latitude) > 90 ||
-                        !Number.isFinite(longitude) ||
-                        Math.abs(longitude) > 180 ||
-                        !Number.isFinite(accuracy) ||
-                        accuracy < 0 ||
-                        !Number.isFinite(result.timestamp) ||
-                        result.timestamp < lastTimestamp
-                    ) {
-                        fail(
-                            'The browser returned an invalid or old location. Turn GPS off and on to try again.',
-                        );
-
-                        return;
-                    }
-
-                    lastTimestamp = result.timestamp;
-                    setPosition({
-                        latitude,
-                        longitude,
-                        accuracy,
-                        timestamp: result.timestamp,
+            const fix = await Promise.race([
+                new Promise<GeolocationPosition>((resolve, reject) => {
+                    navigator.geolocation.getCurrentPosition(resolve, reject, {
+                        enableHighAccuracy: true,
+                        timeout: 20000,
+                        maximumAge: 0,
                     });
-                    setGpsError(null);
-                },
-                (error) => {
-                    if (!active) {
-                        return;
-                    }
+                }),
+                cancelled,
+            ]);
 
-                    switch (error.code) {
-                        case 1:
-                            fail(
-                                'Location permission denied. Allow location access in your browser and turn GPS on again.',
-                            );
-                            stop();
-                            setTracking(false);
-                            break;
-                        case 2:
-                            fail(
-                                'Location unavailable. Enable device location services/GPS, move near a window or outdoors, and try again.',
-                            );
-                            break;
-                        case 3:
-                            fail(
-                                'Location request timed out after 15 seconds. Move near a window or outdoors. GPS is still trying; toggle off and on to retry.',
-                            );
-                            break;
-                        default:
-                            fail(
-                                'Unable to read your location. Turn GPS off and on to try again.',
-                            );
-                    }
-                },
-                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-            );
-        } catch {
-            queueMicrotask(() => {
-                if (active) {
-                    fail(
-                        'Unable to start GPS. Check browser location permissions and device location services.',
-                    );
-                    stop();
-                    setTracking(false);
-                }
-            });
+            if (!fix || currentRequest !== requestId.current) {
+                return null;
+            }
+
+            const { latitude, longitude, accuracy } = fix.coords;
+
+            if (
+                !Number.isFinite(latitude) ||
+                Math.abs(latitude) > 90 ||
+                !Number.isFinite(longitude) ||
+                Math.abs(longitude) > 180 ||
+                !Number.isFinite(accuracy) ||
+                accuracy < 0
+            ) {
+                throw new Error(
+                    'The browser returned an invalid location. Try again or use instructor QR verification.',
+                );
+            }
+
+            const result = {
+                latitude,
+                longitude,
+                accuracy,
+                timestamp: fix.timestamp,
+            };
+            setPosition(result);
+            setGpsError(null);
+
+            return result;
+        } catch (cause) {
+            const code =
+                cause instanceof GeolocationPositionError ? cause.code : 0;
+            const message =
+                cause instanceof Error &&
+                !(cause instanceof GeolocationPositionError)
+                    ? cause.message
+                    : code === 1
+                      ? 'Location permission was denied. Ask your instructor to verify your attendance with QR.'
+                      : code === 2
+                        ? 'Location is unavailable. Check device location services or use instructor QR verification.'
+                        : 'The location request timed out. Try again or use instructor QR verification.';
+            setGpsError(message);
+
+            return null;
+        } finally {
+            if (currentRequest === requestId.current) {
+                cancelPending.current = null;
+                setTracking(false);
+            }
         }
-
-        return () => {
-            stop();
-            stopWatch.current = null;
-        };
-    }, [tracking]);
-
-    function toggleTracking() {
-        // Stop immediately so already queued callbacks cannot restore an old fix.
-        stopWatch.current?.();
-        setPosition(null);
-        setGpsError(availabilityError());
-        setTracking(!tracking);
     }
 
-    return { tracking, position, gpsError, toggleTracking };
+    function clearLocation() {
+        requestId.current += 1;
+        cancelPending.current?.();
+        cancelPending.current = null;
+        setPosition(null);
+        setTracking(false);
+    }
+
+    return { tracking, position, gpsError, requestLocation, clearLocation };
 }

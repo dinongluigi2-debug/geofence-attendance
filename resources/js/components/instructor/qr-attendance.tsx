@@ -51,6 +51,8 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
     const animation = useRef<number | null>(null);
     const busy = useRef(false);
     const [cameraActive, setCameraActive] = useState(false);
+    const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
+    const [cameraDeviceId, setCameraDeviceId] = useState('');
     const [cameraMessage, setCameraMessage] = useState('');
     const [tokenInput, setTokenInput] = useState('');
     const [token, setToken] = useState('');
@@ -148,9 +150,17 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
         }
     };
 
-    const startCamera = async () => {
+    const startCamera = async (deviceId = cameraDeviceId) => {
         setCameraMessage('');
         setError('');
+
+        if (!window.isSecureContext) {
+            setCameraMessage(
+                'Camera access requires HTTPS or localhost. Open the deployed site using its HTTPS address, or enter the student code manually.',
+            );
+
+            return;
+        }
 
         if (!navigator.mediaDevices?.getUserMedia) {
             setCameraMessage(
@@ -162,10 +172,31 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
 
         try {
             const media = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: 'environment' } },
+                video: deviceId
+                    ? { deviceId: { exact: deviceId } }
+                    : { facingMode: { ideal: 'environment' } },
                 audio: false,
             });
             stream.current = media;
+
+            try {
+                const devices = (
+                    await navigator.mediaDevices.enumerateDevices()
+                ).filter((device) => device.kind === 'videoinput');
+                setCameraDevices(devices);
+            } catch {
+                setCameraMessage(
+                    'Camera is active, but device selection is unavailable in this browser.',
+                );
+            }
+
+            const activeDeviceId = media
+                .getVideoTracks()[0]
+                ?.getSettings().deviceId;
+
+            if (activeDeviceId) {
+                setCameraDeviceId(activeDeviceId);
+            }
 
             if (video.current) {
                 video.current.srcObject = media;
@@ -313,6 +344,30 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
                 playsInline
                 className={`${cameraActive ? 'mt-4 block' : 'hidden'} max-h-72 w-full rounded-xl bg-black object-cover`}
             />
+            {cameraActive && cameraDevices.length > 1 && (
+                <label className="mt-3 block text-sm font-semibold text-slate-700">
+                    Camera
+                    <select
+                        value={cameraDeviceId}
+                        onChange={(event) => {
+                            const nextDeviceId = event.target.value;
+                            setCameraDeviceId(nextDeviceId);
+                            stopCamera();
+                            void startCamera(nextDeviceId);
+                        }}
+                        className="ml-2 h-10 max-w-full rounded-lg border border-slate-300 px-2 font-normal"
+                    >
+                        {cameraDevices.map((device, index) => (
+                            <option
+                                key={device.deviceId}
+                                value={device.deviceId}
+                            >
+                                {device.label || `Camera ${index + 1}`}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
             {cameraMessage && (
                 <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
                     {cameraMessage}

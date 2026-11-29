@@ -92,4 +92,18 @@ class GpsTrackingTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('accuracy');
         $this->assertDatabaseCount('attendances', 0);
     }
+
+    public function test_uncertain_fix_at_the_geofence_boundary_is_sent_to_qr_fallback(): void
+    {
+        [$student, $schedule] = $this->registeredClass();
+        $this->actingAs($student)->postJson('/student/attendance/check-in', [
+            'schedule_id' => $schedule->id,
+            'latitude' => 14.5999,
+            'longitude' => 120.9842,
+            'accuracy' => 10,
+        ])->assertUnprocessable()
+            ->assertJsonPath('inside_geofence', null)
+            ->assertJsonPath('message', 'GPS accuracy is too uncertain to confirm that you are inside the classroom geofence. Ask your instructor to verify you in person using QR.');
+        $this->assertDatabaseCount('attendances', 0);
+    }
 }

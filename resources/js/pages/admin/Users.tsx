@@ -20,7 +20,7 @@ type User = {
     year: string;
     section: string;
     adviser: string;
-    status: 'Active' | 'Inactive';
+    status: 'Pending' | 'Active' | 'Inactive';
 };
 
 type PageProps = {
@@ -72,7 +72,7 @@ export default function Users() {
         year: '—',
         section: '—',
         adviser: '—',
-        status: 'Active' as 'Active' | 'Inactive',
+        status: 'Active' as 'Pending' | 'Active' | 'Inactive',
     });
 
     const instructors = users.filter(
@@ -387,8 +387,8 @@ export default function Users() {
                             right away. To assign an adviser by year and
                             section, the student must first complete Student
                             Registration (student number, year, and section)
-                            using the instructor-provided registration link,
-                            or an administrator must enter those details in the
+                            using the instructor-provided registration link, or
+                            an administrator must enter those details in the
                             student account.
                         </p>
                         <div className="grid items-center gap-4 lg:grid-cols-[130px_1fr_1fr_260px]">
@@ -537,7 +537,10 @@ export default function Users() {
                                                 className={`rounded-full px-3 py-2 text-sm font-bold ${
                                                     user.status === 'Active'
                                                         ? 'bg-green-100 text-green-700'
-                                                        : 'bg-gray-100 text-gray-700'
+                                                        : user.status ===
+                                                            'Pending'
+                                                          ? 'bg-amber-100 text-amber-800'
+                                                          : 'bg-gray-100 text-gray-700'
                                                 }`}
                                             >
                                                 {user.status}
@@ -553,9 +556,12 @@ export default function Users() {
                                                         if (
                                                             confirm(
                                                                 user.status ===
-                                                                    'Active'
-                                                                    ? 'Deactivate this account and retain its records?'
-                                                                    : 'Activate this account?',
+                                                                    'Pending'
+                                                                    ? 'Approve this student account?'
+                                                                    : user.status ===
+                                                                        'Active'
+                                                                      ? 'Deactivate this account and retain its records?'
+                                                                      : 'Activate this account?',
                                                             )
                                                         ) {
                                                             setBusy(true);
@@ -591,9 +597,12 @@ export default function Users() {
                                                         }
                                                     }}
                                                 >
-                                                    {user.status === 'Active'
-                                                        ? 'Deactivate'
-                                                        : 'Activate'}
+                                                    {user.status === 'Pending'
+                                                        ? 'Approve'
+                                                        : user.status ===
+                                                            'Active'
+                                                          ? 'Deactivate'
+                                                          : 'Activate'}
                                                 </button>
                                                 <button
                                                     type="button"
@@ -667,6 +676,7 @@ export default function Users() {
                         >
                             <option value="">All statuses</option>
                             <option>Active</option>
+                            <option>Pending</option>
                             <option>Inactive</option>
                         </select>
                     </label>

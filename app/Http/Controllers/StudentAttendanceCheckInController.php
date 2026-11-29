@@ -194,6 +194,17 @@ class StudentAttendanceCheckInController extends Controller
             ], 422);
         }
 
+        if ($distance + (float) $validated['accuracy'] > $radius) {
+            return response()->json([
+                'success' => false,
+                'inside_geofence' => null,
+                'distance' => round($distance, 2),
+                'accuracy' => (float) $validated['accuracy'],
+                'radius' => $radius,
+                'message' => 'GPS accuracy is too uncertain to confirm that you are inside the classroom geofence. Ask your instructor to verify you in person using QR.',
+            ], 422);
+        }
+
         /*
         |--------------------------------------------------------------------------
         | Determine present / late

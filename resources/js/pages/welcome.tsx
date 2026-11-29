@@ -3,12 +3,9 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     CalendarCheck,
-    Check,
-    ClipboardCheck,
     MapPin,
     ShieldCheck,
     UserCheck,
-    Users,
 } from 'lucide-react';
 
 import SchoolLogos from '@/components/school-logos';
@@ -31,48 +28,13 @@ interface WelcomeProps {
     canRegister?: boolean;
 }
 
-const statistics = [
-    {
-        title: 'Total Students',
-        value: '1,247',
-        description: 'Currently enrolled',
-        icon: Users,
-        iconColor: 'text-[#970027]',
-        iconBackground: 'bg-[#970027]/10',
-    },
-    {
-        title: 'Present Today',
-        value: '1,156',
-        description: '92.7% attendance rate',
-        icon: UserCheck,
-        iconColor: 'text-emerald-600',
-        iconBackground: 'bg-emerald-100',
-    },
-    {
-        title: 'Instructors',
-        value: '48',
-        description: 'Active faculty members',
-        icon: ClipboardCheck,
-        iconColor: 'text-blue-600',
-        iconBackground: 'bg-blue-100',
-    },
-    {
-        title: 'Active Schedules',
-        value: '24',
-        description: 'Classes scheduled today',
-        icon: CalendarCheck,
-        iconColor: 'text-amber-600',
-        iconBackground: 'bg-amber-100',
-    },
-];
-
 const systemFeatures = [
     {
         title: 'GPS Location Tracking',
         icon: MapPin,
     },
     {
-        title: 'Automatic Attendance',
+        title: 'GPS Class Check-In',
         icon: UserCheck,
     },
     {
@@ -137,10 +99,10 @@ export default function Welcome({ canRegister = true }: WelcomeProps) {
                             </h1>
 
                             <p className="mt-7 max-w-2xl text-base leading-8 text-[#f5c2cf] sm:text-lg">
-                                CampusTrack: A GPS-Based Class Attendance
-                                System with QR Code Verification for Information
-                                Technology Students at Pampanga State
-                                University – Lubao Campus
+                                CampusTrack: A GPS-Based Class Attendance System
+                                with QR Code Verification for Information
+                                Technology Students at Pampanga State University
+                                – Lubao Campus
                             </p>
 
                             {/* Features */}
@@ -199,7 +161,7 @@ export default function Welcome({ canRegister = true }: WelcomeProps) {
                             </div>
                         </section>
 
-                        {/* RIGHT DASHBOARD PREVIEW */}
+                        {/* GENERAL FEATURE OVERVIEW */}
                         <section className="rounded-[32px] bg-white p-5 text-slate-900 shadow-2xl shadow-black/20 sm:p-7 xl:p-9">
                             <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                                 <div>
@@ -213,11 +175,12 @@ export default function Welcome({ canRegister = true }: WelcomeProps) {
 
                                         <div>
                                             <h2 className="text-2xl font-bold text-[#970027]">
-                                                Attendance Dashboard
+                                                Attendance workflow
                                             </h2>
 
                                             <p className="mt-1 text-sm text-slate-500">
-                                                Campus attendance overview
+                                                GPS check-in with instructor QR
+                                                verification when needed
                                             </p>
                                         </div>
                                     </div>
@@ -225,90 +188,46 @@ export default function Welcome({ canRegister = true }: WelcomeProps) {
 
                                 <div className="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
                                     <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-                                    GPS Tracking Active
+                                    Location requested only when a student
+                                    checks in
                                 </div>
                             </div>
 
-                            {/* Statistics */}
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {statistics.map((statistic) => {
-                                    const Icon = statistic.icon;
-
-                                    return (
-                                        <article
-                                            key={statistic.title}
-                                            className="rounded-2xl border border-slate-200 bg-[#f8f9fb] p-5 transition hover:border-[#970027]/30 hover:shadow-md"
-                                        >
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div>
-                                                    <p className="text-sm font-medium text-slate-500">
-                                                        {statistic.title}
-                                                    </p>
-
-                                                    <p className="mt-2 text-3xl font-bold text-slate-950">
-                                                        {statistic.value}
-                                                    </p>
-                                                </div>
-
-                                                <span
-                                                    className={[
-                                                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
-                                                        statistic.iconBackground,
-                                                        statistic.iconColor,
-                                                    ].join(' ')}
-                                                >
-                                                    <Icon className="h-5 w-5" />
-                                                </span>
-                                            </div>
-
-                                            <p className="mt-3 text-sm text-slate-500">
-                                                {statistic.description}
-                                            </p>
-                                        </article>
-                                    );
-                                })}
-                            </div>
-
-                            {/* System status */}
-                            <div className="mt-5 rounded-2xl bg-[#970027] p-5 text-white">
-                                <div className="mb-4 flex items-center justify-between gap-4">
-                                    <div>
-                                        <h3 className="text-lg font-bold text-white">
-                                            System Status
-                                        </h3>
-
-                                        <p className="mt-1 text-sm text-[#f5b5c5]">
-                                            Attendance services are operational
-                                        </p>
-                                    </div>
-
-                                    <ShieldCheck className="h-7 w-7 shrink-0 text-[#ffd600]" />
-                                </div>
-
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    {[
-                                        'GPS Location Tracking',
-                                        'Automatic Attendance',
-                                        'Schedule Monitoring',
-                                        'Student Verification',
-                                    ].map((feature) => (
-                                        <div
-                                            key={feature}
-                                            className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.08] px-4 py-3"
-                                        >
-                                            <span className="text-sm font-medium text-white">
-                                                {feature}
-                                            </span>
-
-                                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#ffd600] text-[#970027]">
-                                                <Check
-                                                    className="h-4 w-4"
-                                                    strokeWidth={3}
-                                                />
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
+                            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                                <article className="rounded-2xl border border-slate-200 bg-[#f8f9fb] p-5">
+                                    <MapPin className="mb-3 h-6 w-6 text-[#970027]" />
+                                    <h3 className="font-bold text-slate-900">
+                                        GPS attendance
+                                    </h3>
+                                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                                        Students request a location fix when
+                                        they submit attendance for an eligible
+                                        class.
+                                    </p>
+                                </article>
+                                <article className="rounded-2xl border border-slate-200 bg-[#f8f9fb] p-5">
+                                    <CalendarCheck className="mb-3 h-6 w-6 text-[#970027]" />
+                                    <h3 className="font-bold text-slate-900">
+                                        Class schedules
+                                    </h3>
+                                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                                        Students see their enrolled classes,
+                                        while instructors manage attendance for
+                                        their authorized classes.
+                                    </p>
+                                </article>
+                                <article className="rounded-2xl border border-slate-200 bg-[#f8f9fb] p-5 sm:col-span-2">
+                                    <ShieldCheck className="mb-3 h-6 w-6 text-[#970027]" />
+                                    <h3 className="font-bold text-slate-900">
+                                        Instructor QR verification
+                                    </h3>
+                                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                                        When GPS is unavailable or uncertain, an
+                                        authorized instructor can verify the
+                                        student in person and record attendance
+                                        with a reason.
+                                    </p>
+                                </article>
                             </div>
 
                             <p className="mt-5 text-center text-xs text-slate-400">

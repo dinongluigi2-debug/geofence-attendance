@@ -97,6 +97,9 @@ class StudentNavigationTest extends TestCase
                 'section' => null,
             ]);
 
+            $sectionSchedule->registeredStudents()->attach($student, ['status' => 'active']);
+            $unassignedSchedule->registeredStudents()->attach($student, ['status' => 'active']);
+
             Schedule::create([
                 ...$scheduleAttributes,
                 'subject' => 'Section B Class',
