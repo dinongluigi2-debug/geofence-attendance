@@ -10,6 +10,7 @@ type ScanHistory = {
 };
 type Lookup = {
     student: {
+        id: number;
         name: string;
         studentNumber: string;
         yearLevel: string;
@@ -21,6 +22,8 @@ type Lookup = {
     sessionDate: string | null;
     message: string | null;
 };
+type StudentMatch = Lookup['student'];
+type LookupIdentity = { token: string } | { student_id: number };
 type ScannerProps = { scheduleId: number };
 type BarcodeDetectorShape = {
     detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
@@ -55,7 +58,9 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
     const [cameraDeviceId, setCameraDeviceId] = useState('');
     const [cameraMessage, setCameraMessage] = useState('');
     const [tokenInput, setTokenInput] = useState('');
-    const [token, setToken] = useState('');
+    const [studentQuery, setStudentQuery] = useState('');
+    const [matches, setMatches] = useState<StudentMatch[]>([]);
+    const [identity, setIdentity] = useState<LookupIdentity | null>(null);
     const [lookup, setLookup] = useState<Lookup | null>(null);
     const [reason, setReason] = useState(REASONS[0]);
     const [details, setDetails] = useState('');
@@ -98,18 +103,29 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
         }
     };
 
-    const lookupToken = async (raw: string) => {
-        const cleanToken = raw.trim();
+    const requestError = (data: Record<string, unknown>) => {
+        const messages = Object.values(
+            (data.errors ?? {}) as Record<string, string | string[]>,
+        )
+            .flat()
+            .filter(Boolean)
+            .join(' ');
 
-        if (!cleanToken) {
-            return;
-        }
+        return (
+            (typeof data.message === 'string' && data.message) ||
+            messages ||
+            'Unable to complete the student search.'
+        );
+    };
 
+    const lookupIdentity = async (
+        lookupIdentity: LookupIdentity,
+    ): Promise<boolean> => {
         setLoading(true);
         setError('');
         setNotice('');
         setLookup(null);
-        setToken(cleanToken);
+        setIdentity(lookupIdentity);
 
         try {
             const response = await fetch(
@@ -122,28 +138,100 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken(),
                     },
-                    body: JSON.stringify({ token: cleanToken }),
+                    body: JSON.stringify(lookupIdentity),
                 },
             );
             const data = await responseJson(response);
 
             if (!response.ok) {
-                throw new Error(
-                    data.message ??
-                        Object.values(data.errors ?? {})
-                            .flat()
-                            .join(' ') ??
-                        'Unable to verify this QR code.',
-                );
+                throw new Error(requestError(data));
             }
 
             setLookup(data as Lookup);
             setConfirmed(false);
+
+            return true;
         } catch (cause) {
             setError(
                 cause instanceof Error
                     ? cause.message
-                    : 'Unable to verify this QR code.',
+                    : 'Unable to verify this student for the selected class.',
+            );
+
+            return false;
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const lookupToken = async (raw: string): Promise<boolean> => {
+        const cleanToken = raw.trim();
+
+        if (!cleanToken) {
+            return false;
+        }
+
+        if (!/^[a-f\d]{64}$/i.test(cleanToken)) {
+            setError(
+                'The QR value must be the student’s 64-character code. You can also search by student name or number below.',
+            );
+
+            return false;
+        }
+
+        return lookupIdentity({ token: cleanToken });
+    };
+
+    const searchStudents = async () => {
+        const query = studentQuery.trim();
+
+        if (query.length < 2) {
+            setError(
+                'Enter at least two characters of the student name or number.',
+            );
+
+            return;
+        }
+
+        setLoading(true);
+        setError('');
+        setNotice('');
+        setLookup(null);
+        setIdentity(null);
+        setMatches([]);
+
+        try {
+            const response = await fetch(
+                `/instructor/classes/${scheduleId}/attendance/qr/search`,
+                {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken(),
+                    },
+                    body: JSON.stringify({ query }),
+                },
+            );
+            const data = await responseJson(response);
+
+            if (!response.ok) {
+                throw new Error(requestError(data));
+            }
+
+            setMatches(data.matches as StudentMatch[]);
+
+            if (!data.matches?.length) {
+                setNotice(
+                    'No active student in this class matched that name or student number.',
+                );
+            }
+        } catch (cause) {
+            setError(
+                cause instanceof Error
+                    ? cause.message
+                    : 'Student search failed.',
             );
         } finally {
             setLoading(false);
@@ -245,11 +333,15 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
                                 navigator.vibrate(80);
                             }
 
-                            await lookupToken(codes[0].rawValue);
-
-                            setNotice(
-                                'QR code detected and checked for the selected class.',
+                            const verified = await lookupToken(
+                                codes[0].rawValue,
                             );
+
+                            if (verified) {
+                                setNotice(
+                                    'QR code verified for the selected class.',
+                                );
+                            }
 
                             return;
                         }
@@ -296,7 +388,7 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
                         'X-CSRF-TOKEN': csrfToken(),
                     },
                     body: JSON.stringify({
-                        token,
+                        ...(identity ?? {}),
                         confirm_presence: confirmed,
                         reason,
                         reason_details: details,
@@ -306,16 +398,13 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
             const data = await responseJson(response);
 
             if (!response.ok) {
-                throw new Error(
-                    data.message ??
-                        Object.values(data.errors ?? {})
-                            .flat()
-                            .join(' ') ??
-                        'Unable to record attendance.',
-                );
+                throw new Error(requestError(data));
             }
 
-            await lookupToken(token);
+            if (identity) {
+                await lookupIdentity(identity);
+            }
+
             setNotice(data.message);
         } catch (cause) {
             setError(
@@ -414,6 +503,64 @@ export default function QrAttendance({ scheduleId }: ScannerProps) {
                     <ScanLine size={17} /> Verify code
                 </button>
             </form>
+            <form
+                className="mt-4 grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    void searchStudents();
+                }}
+            >
+                <label
+                    className="min-w-0 text-sm font-semibold text-slate-800"
+                    htmlFor="qr-student-search"
+                >
+                    Search this class by student name or number
+                    <input
+                        id="qr-student-search"
+                        value={studentQuery}
+                        onChange={(event) =>
+                            setStudentQuery(event.target.value)
+                        }
+                        placeholder="Enter a name or student number"
+                        autoComplete="off"
+                        className="mt-1 h-12 w-full min-w-0 rounded-xl border border-slate-300 px-4 text-sm font-normal"
+                    />
+                </label>
+                <button
+                    type="submit"
+                    disabled={loading || studentQuery.trim().length < 2}
+                    className="mt-auto inline-flex h-12 items-center justify-center rounded-xl border border-slate-300 px-5 font-bold text-slate-900 disabled:opacity-50"
+                >
+                    Search student
+                </button>
+            </form>
+            {matches.length > 0 && (
+                <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
+                    {matches.map((match) => (
+                        <li key={match.id}>
+                            <button
+                                type="button"
+                                disabled={loading}
+                                onClick={() => {
+                                    setMatches([]);
+                                    void lookupIdentity({
+                                        student_id: match.id,
+                                    });
+                                }}
+                                className="flex min-h-12 w-full flex-col items-start justify-center gap-1 rounded-lg bg-white px-3 py-2 text-left hover:bg-rose-50 disabled:opacity-50 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                                <span className="font-semibold text-slate-950">
+                                    {match.name}
+                                </span>
+                                <span className="text-sm text-slate-700">
+                                    {match.studentNumber} · {match.yearLevel} ·{' '}
+                                    {match.section}
+                                </span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
             {error && (
                 <p
                     role="alert"

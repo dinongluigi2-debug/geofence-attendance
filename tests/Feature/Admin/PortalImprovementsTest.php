@@ -23,7 +23,25 @@ class PortalImprovementsTest extends TestCase
         $this->actingAs($admin)->delete('/admin/users/'.$student->id)->assertRedirect();
         $this->assertDatabaseHas('users', ['id' => $student->id, 'status' => 'Inactive']);
         $this->assertDatabaseHas('activity_logs', ['actor_id' => $admin->id, 'action' => 'User deactivated']);
-        $this->patch('/admin/users/'.$admin->id.'/status', ['status' => 'Inactive'])->assertStatus(422);
+        $this->patch('/admin/users/'.$admin->id.'/status', ['status' => 'Inactive'])
+            ->assertRedirect()->assertSessionHasErrors('status');
+    }
+
+    public function test_pending_student_user_row_links_to_approvals_and_status_endpoint_returns_form_errors(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'Active']);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'Pending']);
+
+        $this->actingAs($admin)->get('/admin/users')->assertInertia(fn (Assert $page) => $page
+            ->has('users', 2)
+            ->where('users', fn ($users) => $users->contains(fn ($row) =>
+                $row['id'] === $student->id
+                && $row['requiresApprovalReview'] === true
+                && ! array_key_exists('cor_document_path', $row))));
+
+        $this->patch('/admin/users/'.$student->id.'/status', ['status' => 'Active'])
+            ->assertRedirect()->assertSessionHasErrors('status');
+        $this->assertSame('Pending', $student->fresh()->status);
     }
 
     public function test_admin_delete_user_action_retains_attendance_and_prevents_self_deletion(): void

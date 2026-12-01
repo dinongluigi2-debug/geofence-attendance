@@ -13,15 +13,50 @@ use Illuminate\Validation\ValidationException;
 
 class InstructorQrAttendanceController extends Controller
 {
+    public function search(Request $request, Schedule $schedule): JsonResponse
+    {
+        $this->authorizeSchedule($request, $schedule);
+        $validated = $request->validate([
+            'query' => ['required', 'string', 'min:2', 'max:100'],
+        ]);
+        $term = trim($validated['query']);
+
+        $matches = $schedule->registeredStudents()
+            ->where('users.role', 'student')
+            ->whereRaw('LOWER(users.status) = ?', ['active'])
+            ->where(function ($query): void {
+                $query->whereNull('schedule_student.status')
+                    ->orWhereRaw('LOWER(schedule_student.status) = ?', ['active']);
+            })
+            ->where(function ($query) use ($term): void {
+                $query->where('users.name', 'like', '%'.$term.'%')
+                    ->orWhere('users.student_id', 'like', '%'.$term.'%')
+                    ->orWhere('schedule_student.student_number', 'like', '%'.$term.'%');
+            })
+            ->orderBy('users.name')
+            ->limit(10)
+            ->get()
+            ->map(fn (User $student): array => [
+                'id' => $student->id,
+                'name' => $student->name,
+                'studentNumber' => $student->pivot->student_number ?: $student->student_id ?: 'Not assigned',
+                'yearLevel' => $student->pivot->year_level ?: $student->year ?: 'Not assigned',
+                'section' => $student->pivot->section ?: $student->section ?: 'Not assigned',
+            ])->values();
+
+        return response()->json(['matches' => $matches]);
+    }
+
     public function lookup(Request $request, Schedule $schedule): JsonResponse
     {
         $this->authorizeSchedule($request, $schedule);
-        $validated = $request->validate(['token' => ['required', 'string', 'size:64']]);
-        $student = User::query()->where('student_qr_token_hash', hash('sha256', $validated['token']))->where('role', 'student')->first();
-
-        abort_unless($student && strtolower((string) $student->status) === 'active'
-            && $student->student_qr_revoked_at === null
-            && $student->student_qr_expires_at?->isFuture(), 404, 'This student QR code is invalid, expired, or has been revoked.');
+        $identity = $this->validateIdentity($request);
+        $student = $this->findStudent($identity);
+        abort_unless($student && strtolower((string) $student->status) === 'active', 404, 'This student account is not active.');
+        if (isset($identity['token'])) {
+            abort_unless($student->student_qr_revoked_at === null
+                && $student->student_qr_expires_at?->isFuture(), 404, 'This student QR code is invalid, expired, or has been revoked.');
+        }
 
         $enrollment = $schedule->registeredStudents()
             ->where('users.id', $student->id)
@@ -35,7 +70,6 @@ class InstructorQrAttendanceController extends Controller
 
         $now = now(config('app.timezone'));
         $session = $this->activeSession($schedule, $now);
-        abort_unless($session, 422, 'QR verification is available only during an active attendance session for this class.');
         $history = Attendance::query()
             ->where('schedule_id', $schedule->id)
             ->where('student_id', $student->id)
@@ -67,34 +101,37 @@ class InstructorQrAttendanceController extends Controller
 
         return response()->json([
             'student' => [
+                'id' => $student->id,
                 'name' => $student->name,
                 'studentNumber' => $enrollment->pivot->student_number ?: $student->student_id ?: 'Not assigned',
                 'yearLevel' => $enrollment->pivot->year_level ?: $student->year ?: 'Not assigned',
                 'section' => $enrollment->pivot->section ?: $student->section ?: 'Not assigned',
             ],
             'history' => $history,
-            'canRecord' => ! $attendanceExists,
+            'canRecord' => $session !== null && ! $attendanceExists,
             'recordedToday' => $attendanceExists,
             'sessionDate' => $session[0] ?? null,
             'message' => $attendanceExists ? 'An attendance record already exists for this session.'
-                : null,
+                : ($session ? null : 'Student details are available, but this class has no active attendance session right now.'),
         ]);
     }
 
     public function record(Request $request, Schedule $schedule): JsonResponse
     {
         $this->authorizeSchedule($request, $schedule);
+        $identity = $this->validateIdentity($request);
         $validated = $request->validate([
-            'token' => ['required', 'string', 'size:64'],
             'confirm_presence' => ['accepted'],
             'reason' => ['required', 'string', 'in:GPS unavailable,GPS permission denied,GPS location inaccurate,Other'],
             'reason_details' => ['required_if:reason,Other', 'nullable', 'string', 'min:5', 'max:500'],
         ]);
 
-        $student = User::query()->where('student_qr_token_hash', hash('sha256', $validated['token']))->where('role', 'student')->first();
-        abort_unless($student && strtolower((string) $student->status) === 'active'
-            && $student->student_qr_revoked_at === null
-            && $student->student_qr_expires_at?->isFuture(), 404, 'This student QR code is invalid, expired, or has been revoked.');
+        $student = $this->findStudent($identity);
+        abort_unless($student && strtolower((string) $student->status) === 'active', 404, 'This student account is not active.');
+        if (isset($identity['token'])) {
+            abort_unless($student->student_qr_revoked_at === null
+                && $student->student_qr_expires_at?->isFuture(), 404, 'This student QR code is invalid, expired, or has been revoked.');
+        }
 
         $isEnrolled = $schedule->registeredStudents()
             ->where('users.id', $student->id)
@@ -104,7 +141,7 @@ class InstructorQrAttendanceController extends Controller
             })->exists();
         abort_unless($isEnrolled, 403, 'This student is not actively enrolled in the selected class.');
 
-        $attendance = $schedule->getConnection()->transaction(function () use ($request, $schedule, $student, $validated): Attendance {
+        $attendance = $schedule->getConnection()->transaction(function () use ($request, $schedule, $student, $validated, $identity): Attendance {
             $lockedSchedule = Schedule::query()->whereKey($schedule->id)->lockForUpdate()->firstOrFail();
             abort_unless($lockedSchedule->recording && in_array($lockedSchedule->status, ['Scheduled', 'Ongoing'], true), 422, 'Attendance recording is not active for this class.');
             $stillEnrolled = $lockedSchedule->registeredStudents()
@@ -115,6 +152,13 @@ class InstructorQrAttendanceController extends Controller
                 })
                 ->exists();
             abort_unless($stillEnrolled, 403, 'This student is no longer actively enrolled in the selected class.');
+            if (isset($identity['token'])) {
+                $stillValidCode = $student->fresh();
+                abort_unless($stillValidCode
+                    && $stillValidCode->student_qr_revoked_at === null
+                    && hash_equals((string) $stillValidCode->student_qr_token_hash, hash('sha256', $identity['token']))
+                    && $stillValidCode->student_qr_expires_at?->isFuture(), 404, 'This student QR code is invalid, expired, or has been revoked.');
+            }
 
             $now = now(config('app.timezone'));
             $session = $this->activeSession($lockedSchedule, $now);
@@ -225,5 +269,36 @@ class InstructorQrAttendanceController extends Controller
         } while (User::query()->where('student_qr_token_hash', hash('sha256', $token))->exists());
 
         return $token;
+    }
+
+    private function validateIdentity(Request $request): array
+    {
+        $identity = $request->validate([
+            'token' => ['nullable', 'string', 'size:64', 'required_without:student_id'],
+            'student_id' => ['nullable', 'integer', 'required_without:token'],
+        ]);
+
+        if (filled($identity['token'] ?? null) === filled($identity['student_id'] ?? null)) {
+            throw ValidationException::withMessages([
+                'identity' => 'Scan a student QR code or select a student from the class search results.',
+            ]);
+        }
+
+        return $identity;
+    }
+
+    private function findStudent(array $identity): ?User
+    {
+        if (filled($identity['token'] ?? null)) {
+            return User::query()
+                ->where('student_qr_token_hash', hash('sha256', $identity['token']))
+                ->where('role', 'student')
+                ->first();
+        }
+
+        return User::query()
+            ->whereKey($identity['student_id'])
+            ->where('role', 'student')
+            ->first();
     }
 }

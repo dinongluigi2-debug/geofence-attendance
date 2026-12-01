@@ -16,8 +16,27 @@ class UserController extends Controller
 {
     public function index()
     {
+        $users = User::query()->latest()->get([
+            'id', 'name', 'email', 'role', 'year', 'section', 'adviser', 'status',
+            'student_id', 'course', 'profile_picture', 'phone', 'employee_id', 'department',
+            'assigned_area', 'cor_document_path', 'registration_rejection_reason',
+        ])->map(function (User $user): array {
+            $data = $user->only([
+                'id', 'name', 'email', 'role', 'year', 'section', 'adviser', 'status',
+                'student_id', 'course', 'profile_picture', 'profile_picture_url', 'phone',
+                'employee_id', 'department', 'assigned_area',
+            ]);
+            $data['requiresApprovalReview'] = (bool) ($user->role === 'student'
+                && strtolower((string) $user->status) !== 'active'
+                && ($user->cor_document_path
+                    || strtolower((string) $user->status) === 'pending'
+                    || $user->registration_rejection_reason));
+
+            return $data;
+        });
+
         return Inertia::render('admin/Users', [
-            'users' => User::latest()->get(['id', 'name', 'email', 'role', 'year', 'section', 'adviser', 'status', 'student_id', 'course', 'profile_picture', 'phone', 'employee_id', 'department', 'assigned_area']),
+            'users' => $users,
         ]);
     }
 

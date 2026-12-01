@@ -21,6 +21,7 @@ type User = {
     section: string;
     adviser: string;
     status: 'Pending' | 'Active' | 'Inactive';
+    requiresApprovalReview?: boolean;
 };
 
 type PageProps = {
@@ -577,61 +578,70 @@ export default function Users() {
 
                                         <td className="px-6 py-5">
                                             <div className="flex flex-wrap items-center gap-3 text-red-900">
-                                                <button
-                                                    disabled={busy}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        if (
-                                                            confirm(
-                                                                user.status ===
-                                                                    'Pending'
-                                                                    ? 'Approve this student account?'
-                                                                    : user.status ===
+                                                {user.role === 'student' &&
+                                                user.requiresApprovalReview ? (
+                                                    <Link
+                                                        href="/admin/account-approvals"
+                                                        className="inline-flex min-h-10 items-center rounded-lg border border-amber-700 bg-amber-50 px-3 text-sm font-semibold text-amber-950 hover:bg-amber-100"
+                                                    >
+                                                        {user.status ===
+                                                        'Pending'
+                                                            ? 'Review approval'
+                                                            : 'Review decision'}
+                                                    </Link>
+                                                ) : (
+                                                    <button
+                                                        disabled={busy}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            if (
+                                                                confirm(
+                                                                    user.status ===
                                                                         'Active'
-                                                                      ? 'Deactivate this account and retain its records?'
-                                                                      : 'Activate this account?',
-                                                            )
-                                                        ) {
-                                                            setBusy(true);
-                                                            router.patch(
-                                                                '/admin/users/' +
-                                                                    user.id +
-                                                                    '/status',
-                                                                {
-                                                                    status:
-                                                                        user.status ===
-                                                                        'Active'
-                                                                            ? 'Inactive'
-                                                                            : 'Active',
-                                                                },
-                                                                {
-                                                                    preserveScroll: true,
-                                                                    onFinish:
-                                                                        () =>
-                                                                            setBusy(
-                                                                                false,
-                                                                            ),
-                                                                    onError: (
-                                                                        errors,
-                                                                    ) =>
-                                                                        setFormError(
-                                                                            Object.values(
+                                                                        ? 'Deactivate this account and retain its records?'
+                                                                        : 'Activate this account?',
+                                                                )
+                                                            ) {
+                                                                setBusy(true);
+                                                                router.patch(
+                                                                    '/admin/users/' +
+                                                                        user.id +
+                                                                        '/status',
+                                                                    {
+                                                                        status:
+                                                                            user.status ===
+                                                                            'Active'
+                                                                                ? 'Inactive'
+                                                                                : 'Active',
+                                                                    },
+                                                                    {
+                                                                        preserveScroll: true,
+                                                                        onFinish:
+                                                                            () =>
+                                                                                setBusy(
+                                                                                    false,
+                                                                                ),
+                                                                        onError:
+                                                                            (
                                                                                 errors,
-                                                                            )[0] ||
-                                                                                'Unable to update status.',
-                                                                        ),
-                                                                },
-                                                            );
-                                                        }
-                                                    }}
-                                                >
-                                                    {user.status === 'Pending'
-                                                        ? 'Approve'
-                                                        : user.status ===
-                                                            'Active'
-                                                          ? 'Deactivate'
-                                                          : 'Activate'}
-                                                </button>
+                                                                            ) =>
+                                                                                setFormError(
+                                                                                    Object.values(
+                                                                                        errors,
+                                                                                    )[0] ||
+                                                                                        'Unable to update status.',
+                                                                                ),
+                                                                    },
+                                                                );
+                                                            }
+                                                        }}
+                                                    >
+                                                        {user.status ===
+                                                        'Active'
+                                                            ? 'Deactivate'
+                                                            : 'Activate'}
+                                                    </button>
+                                                )}
                                                 <button
                                                     type="button"
                                                     aria-label={`Edit ${user.name}`}

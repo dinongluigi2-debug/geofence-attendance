@@ -10,6 +10,7 @@ use App\Models\StudentRegistration;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class PortalMonitoringController extends Controller
@@ -142,9 +143,15 @@ class PortalMonitoringController extends Controller
             && $data['status'] === 'Active'
             && ($user->cor_document_path || strtolower((string) $user->status) === 'pending'
                 || $user->registration_rejection_reason)) {
-            abort(422, 'Review the student COR and use Student Approvals to approve this registration.');
+            throw ValidationException::withMessages([
+                'status' => 'Review this student in Student Approvals before activating the account.',
+            ]);
         }
-        abort_if($request->user()->id === $user->id && $data['status'] === 'Inactive', 422, 'You cannot deactivate your own account.');
+        if ($request->user()->id === $user->id && $data['status'] === 'Inactive') {
+            throw ValidationException::withMessages([
+                'status' => 'You cannot deactivate your own account.',
+            ]);
+        }
         $user->getConnection()->transaction(function () use ($user, $data) {
             $user->update($data);
             if ($data['status'] === 'Inactive') {

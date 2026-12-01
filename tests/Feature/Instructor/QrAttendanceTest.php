@@ -89,6 +89,48 @@ class QrAttendanceTest extends TestCase
             ->assertJsonPath('canRecord', true);
     }
 
+    public function test_instructor_can_search_active_enrolled_students_by_name_or_number(): void
+    {
+        [$instructor, $student, $schedule] = $this->fixture();
+        $unrelated = User::factory()->create(['role' => 'student', 'student_id' => 'STU-2002']);
+
+        $this->actingAs($instructor)
+            ->postJson("/instructor/classes/{$schedule->id}/attendance/qr/search", ['query' => 'STU-1001'])
+            ->assertOk()
+            ->assertJsonCount(1, 'matches')
+            ->assertJsonPath('matches.0.id', $student->id)
+            ->assertJsonPath('matches.0.studentNumber', 'STU-1001')
+            ->assertJsonMissingPath('matches.1');
+
+        $schedule->registeredStudents()->attach($unrelated->id, ['status' => 'inactive']);
+        $this->postJson("/instructor/classes/{$schedule->id}/attendance/qr/search", ['query' => 'STU-2002'])
+            ->assertOk()->assertJsonCount(0, 'matches');
+    }
+
+    public function test_manual_student_search_lookup_and_attendance_remain_class_scoped(): void
+    {
+        [$instructor, $student, $schedule] = $this->fixture();
+        $this->actingAs($instructor)
+            ->postJson("/instructor/classes/{$schedule->id}/attendance/qr/lookup", ['student_id' => $student->id])
+            ->assertOk()
+            ->assertJsonPath('student.id', $student->id)
+            ->assertJsonPath('student.name', $student->name)
+            ->assertJsonMissingPath('student.qrToken');
+
+        $this->postJson("/instructor/classes/{$schedule->id}/attendance/qr/record", [
+            'student_id' => $student->id,
+            'confirm_presence' => true,
+            'reason' => 'GPS unavailable',
+        ])->assertOk()->assertJsonPath('status', 'present');
+
+        $this->assertDatabaseHas('attendances', [
+            'student_id' => $student->id,
+            'schedule_id' => $schedule->id,
+            'attendance_method' => 'qr_manual',
+            'manual_reason' => 'GPS unavailable',
+        ]);
+    }
+
     public function test_manual_qr_attendance_requires_presence_confirmation_and_prevents_duplicates(): void
     {
         [$instructor, $student, $schedule, $token] = $this->fixture();
@@ -203,6 +245,9 @@ class QrAttendanceTest extends TestCase
             ->assertForbidden();
 
         $schedule->forceFill(['recording' => false])->save();
+        $this->actingAs($instructor)
+            ->postJson("/instructor/classes/{$schedule->id}/attendance/qr/search", ['query' => 'STU-1001'])
+            ->assertOk()->assertJsonCount(1, 'matches');
         $this->actingAs($instructor)
             ->postJson("/instructor/classes/{$schedule->id}/attendance/qr/lookup", ['token' => $token])
             ->assertOk()
