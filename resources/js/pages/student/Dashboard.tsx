@@ -770,7 +770,7 @@ function StudentDashboardContent({
                         {/* GPS TRACKING */}
 
                         <div className="mt-4 min-w-0 rounded-[22px] border border-gray-200 bg-white p-4 shadow-sm sm:mt-5 sm:p-5">
-                            <div className="flex min-w-0 items-center justify-between gap-3 sm:gap-4">
+                            <div className="flex min-w-0 flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                                 <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
                                     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-500">
                                         <Radio size={23} />
@@ -867,7 +867,7 @@ function StudentDashboardContent({
                                         tracking ||
                                         savingAttendance
                                     }
-                                    className="shrink-0 rounded-xl bg-[#970027] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
+                                    className="min-h-11 w-full rounded-xl bg-[#970027] px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600 sm:w-auto sm:shrink-0"
                                 >
                                     {attendanceSaved
                                         ? 'Recorded'

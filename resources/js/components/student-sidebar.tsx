@@ -132,7 +132,7 @@ export default function StudentSidebar() {
 
             <nav
                 aria-label="Student navigation"
-                className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-gray-200 bg-white px-2 pt-2 pb-[env(safe-area-inset-bottom)] md:hidden"
+                className="fixed inset-x-0 bottom-0 z-40 flex gap-1 overflow-x-auto border-t border-gray-200 bg-white px-2 pt-2 pb-[env(safe-area-inset-bottom)] md:hidden"
             >
                 {items.map(({ label, href, icon: Icon }) => {
                     const active =
@@ -145,12 +145,14 @@ export default function StudentSidebar() {
                             key={href}
                             href={href}
                             aria-current={active ? 'page' : undefined}
-                            className={`flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-semibold ${
+                            className={`flex min-h-14 min-w-[112px] shrink-0 flex-col items-center justify-center gap-1 px-2 text-xs leading-4 font-semibold ${
                                 active ? 'text-[#850027]' : 'text-gray-600'
                             }`}
                         >
                             <Icon size={20} strokeWidth={1.9} />
-                            <span>{label}</span>
+                            <span className="max-w-full whitespace-normal text-center">
+                                {label}
+                            </span>
                         </Link>
                     );
                 })}

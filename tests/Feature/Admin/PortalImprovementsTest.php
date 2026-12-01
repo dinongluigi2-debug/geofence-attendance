@@ -26,6 +26,33 @@ class PortalImprovementsTest extends TestCase
         $this->patch('/admin/users/'.$admin->id.'/status', ['status' => 'Inactive'])->assertStatus(422);
     }
 
+    public function test_admin_delete_user_action_retains_attendance_and_prevents_self_deletion(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'Active']);
+        $otherAdmin = User::factory()->create(['role' => 'admin', 'status' => 'Active']);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'Active']);
+        $instructor = User::factory()->create(['role' => 'instructor', 'status' => 'Active']);
+        $schedule = Schedule::create([
+            'user_id' => $instructor->id, 'subject' => 'Math', 'instructor' => $instructor->name,
+            'section' => 'A', 'start_time' => '09:00', 'end_time' => '10:00', 'days' => ['Monday'],
+            'location' => 'Room 1', 'coordinates' => '14.5995, 120.9842', 'radius' => 50,
+            'students' => 30, 'status' => 'Scheduled',
+        ]);
+        $attendance = Attendance::create([
+            'student_id' => $student->id, 'schedule_id' => $schedule->id,
+            'attendance_date' => now()->toDateString(), 'status' => 'Present',
+        ]);
+
+        $this->actingAs($admin)->delete('/admin/users/'.$student->id)
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id, 'student_id' => $student->id]);
+        $this->assertDatabaseHas('users', ['id' => $student->id, 'status' => 'Inactive']);
+
+        $this->delete('/admin/users/'.$otherAdmin->id)->assertRedirect()->assertSessionHas('success');
+        $this->delete('/admin/users/'.$admin->id)->assertRedirect()->assertSessionHasErrors('user');
+        $this->assertSame('Active', $admin->fresh()->status);
+    }
+
     public function test_profiles_use_the_correct_role_and_reject_cross_portal_access(): void
     {
         foreach (['admin', 'instructor', 'guard'] as $role) {

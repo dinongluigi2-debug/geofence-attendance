@@ -269,9 +269,9 @@ export default function Dashboard() {
                         recentActivities.map((activity, index) => (
                             <div
                                 key={index}
-                                className="flex items-center justify-between border-b p-6 last:border-b-0"
+                                className="flex min-w-0 flex-col gap-3 border-b p-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:p-6"
                             >
-                                <div>
+                                <div className="min-w-0">
                                     <h3 className="text-lg font-bold text-gray-950">
                                         {activity.name}
                                     </h3>
@@ -281,7 +281,7 @@ export default function Dashboard() {
                                     </p>
                                 </div>
 
-                                <div className="flex items-center gap-16">
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap sm:gap-6 lg:gap-16">
                                     <span
                                         className={`rounded-full px-4 py-2 text-sm font-bold ${
                                             activity.status === 'Present'
@@ -294,7 +294,7 @@ export default function Dashboard() {
                                         {activity.status}
                                     </span>
 
-                                    <span className="w-32 text-gray-600">
+                                    <span className="max-w-full text-sm break-words text-gray-800 sm:w-36 sm:shrink-0 sm:whitespace-nowrap">
                                         {activity.time}
                                     </span>
                                 </div>

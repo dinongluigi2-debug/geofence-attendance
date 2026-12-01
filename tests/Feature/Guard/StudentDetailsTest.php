@@ -70,7 +70,8 @@ class StudentDetailsTest extends TestCase
         $this->actingAs($guard)->get('/guard/student-tracking/'.$student->id)
             ->assertInertia(fn (Assert $page) => $page
                 ->has('schedules', 1)
-                ->where('schedules.0.state', 'Ongoing')->where('schedules.0.next_session.start', '2026-10-06T23:00:00+08:00'));
+                ->where('schedules.0.state', 'Ongoing')
+                ->where('schedules.0.next_session.start', '2026-10-06T23:00:00+08:00'));
     }
 
     public function test_detail_access_requires_guard_and_a_student_target(): void
@@ -146,5 +147,43 @@ class StudentDetailsTest extends TestCase
                 ->where('classDetails.section', '4C')
                 ->missing('students')
                 ->where('statistics.total', 1));
+    }
+
+    public function test_guard_tracking_uses_enrollment_section_and_campus_timezone_for_an_active_class(): void
+    {
+        $owner = User::factory()->create(['role' => 'instructor', 'status' => 'Active']);
+        $student = User::factory()->create([
+            'role' => 'student', 'status' => 'Active', 'section' => '4D',
+        ]);
+        $schedule = $this->schedule($owner, [
+            'section' => '4C', 'days' => ['Wednesday'], 'start_time' => '09:00:00', 'end_time' => '10:00:00',
+        ]);
+        $student->registeredSchedules()->attach($schedule->id, ['section' => '4C', 'status' => 'active']);
+        $service = app(\App\Services\GuardStudentStatusService::class);
+        $nowUtc = \Carbon\CarbonImmutable::parse('2026-10-07 01:30:00', 'UTC');
+        $todaySchedules = $service->todaySchedules($nowUtc);
+
+        $this->assertTrue($todaySchedules->contains('id', $schedule->id));
+        $this->assertSame(
+            'Class Ongoing · Attendance Not Recorded',
+            $service->resolveStudentStatus($student, $todaySchedules, $nowUtc),
+        );
+        $this->assertSame('Ongoing', $service->getScheduleStatus($schedule, $nowUtc));
+    }
+
+    public function test_guard_tracking_includes_an_overnight_class_after_midnight(): void
+    {
+        $owner = User::factory()->create(['role' => 'instructor', 'status' => 'Active']);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'Active', 'section' => '4C']);
+        $schedule = $this->schedule($owner, [
+            'section' => '4C', 'days' => ['Tuesday'], 'start_time' => '23:00:00', 'end_time' => '01:00:00',
+        ]);
+        $student->registeredSchedules()->attach($schedule->id, ['section' => '4C', 'status' => 'active']);
+        $service = app(\App\Services\GuardStudentStatusService::class);
+        $afterMidnightUtc = \Carbon\CarbonImmutable::parse('2026-10-06 16:30:00', 'UTC');
+        $todaySchedules = $service->todaySchedules($afterMidnightUtc);
+
+        $this->assertTrue($todaySchedules->contains('id', $schedule->id));
+        $this->assertSame('Ongoing', $service->getScheduleStatus($schedule, $afterMidnightUtc));
     }
 }

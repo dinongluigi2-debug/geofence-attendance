@@ -24,6 +24,9 @@ export default function AccountApprovals() {
         };
         errors?: Record<string, string>;
     }>().props;
+    const validationMessages = Object.values(errors ?? {}).map((message) =>
+        String(message),
+    );
     const [reasons, setReasons] = useState<Record<number, string>>({});
     const [manualVerification, setManualVerification] = useState<
         Record<number, string>
@@ -55,12 +58,12 @@ export default function AccountApprovals() {
                     </p>
                 </div>
                 <FlashFeedback />
-                {errors?.student && (
+                {validationMessages.length > 0 && (
                     <p
                         role="alert"
-                        className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
+                        className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 font-medium text-red-900"
                     >
-                        {errors.student}
+                        {validationMessages.join(' ')}
                     </p>
                 )}
                 <div className="space-y-4">
@@ -72,14 +75,14 @@ export default function AccountApprovals() {
                         students.data.map((student) => (
                             <article
                                 key={student.id}
-                                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                                className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
                             >
                                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                                     <div>
                                         <h2 className="font-bold text-slate-900">
                                             {student.name}
                                         </h2>
-                                        <p className="text-sm text-slate-600">
+                                        <p className="text-sm break-all text-slate-700">
                                             {student.email}
                                         </p>
                                         <p className="mt-1 text-sm">

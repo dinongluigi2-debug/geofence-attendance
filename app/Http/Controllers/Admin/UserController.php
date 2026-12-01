@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -131,9 +132,35 @@ class UserController extends Controller
         if ($request->user()->id === $user->id) {
             return back()->withErrors(['user' => 'You cannot delete your own administrator account here.']);
         }
-        $user->update(['status' => 'Inactive']);
-        $user->tokens()->delete();
 
-        return back()->with('success', 'Account deactivated successfully. Existing records were retained.');
+        $user->getConnection()->transaction(function () use ($request, $user): void {
+            $activeAdmins = User::query()
+                ->where('role', 'admin')
+                ->whereRaw('LOWER(status) = ?', ['active'])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if ($locked->role === 'admin' && strtolower((string) $locked->status) === 'active') {
+                if ($activeAdmins->count() <= 1) {
+                    throw ValidationException::withMessages([
+                        'user' => 'This is the last active administrator. Add or activate another administrator before deleting this account.',
+                    ]);
+                }
+            }
+
+            $locked->update(['status' => 'Inactive']);
+            $locked->tokens()->delete();
+            ActivityLog::create([
+                'actor_id' => $request->user()->id,
+                'actor_name' => $request->user()->name,
+                'role' => 'admin',
+                'action' => 'User deactivated',
+                'subject_type' => 'User',
+                'subject_id' => $locked->id,
+            ]);
+        });
+
+        return back()->with('success', 'Account deleted from active access. Historical attendance and class records were retained.');
     }
 }

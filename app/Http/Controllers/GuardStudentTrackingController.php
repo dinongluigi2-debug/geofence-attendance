@@ -79,6 +79,7 @@ class GuardStudentTrackingController extends Controller
             'late' => 0,
             'absent' => 0,
             'vacant' => 0,
+            'noAttendance' => 0,
             'done' => 0,
         ];
 
@@ -105,6 +106,12 @@ class GuardStudentTrackingController extends Controller
 
             if ($status === 'classes done') {
                 $summary['done']++;
+
+                continue;
+            }
+
+            if ($status === 'class ongoing · attendance not recorded') {
+                $summary['noAttendance']++;
 
                 continue;
             }
@@ -139,7 +146,7 @@ class GuardStudentTrackingController extends Controller
         $now = now('Asia/Manila');
         $schedules = $student->registeredSchedules()->orderBy('start_time')->get()
             ->filter(fn ($schedule): bool => blank($schedule->pivot->status) || strtolower((string) $schedule->pivot->status) === 'active')
-            ->map(function ($schedule) use ($sessions, $now): array {
+            ->map(function ($schedule) use ($sessions, $now, $student): array {
                 $state = $schedule->status === 'Completed' ? 'Completed' : 'No upcoming session';
                 $next = null;
                 if ($schedule->status !== 'Completed') {
@@ -172,7 +179,8 @@ class GuardStudentTrackingController extends Controller
                         })
                         ->value('status') ?? 'Not recorded',
                 ];
-            });
+            })
+            ->values();
 
         return Inertia::render('guard/StudentDetails', [
             'student' => $student->only(['id', 'name', 'student_id', 'course', 'year', 'section']),

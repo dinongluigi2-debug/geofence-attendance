@@ -361,7 +361,7 @@ export default function Schedules() {
                     onMouseDown={(e) => e.target === e.currentTarget && close()}
                     className="fixed inset-0 z-50 overflow-y-auto bg-black/55 px-4 py-8"
                 >
-                    <div className="mx-auto w-full max-w-[820px] min-w-0 rounded-2xl bg-white p-5 text-[#17233b] shadow-2xl sm:p-7">
+                    <div className="mx-auto w-full max-w-[820px] min-w-0 rounded-2xl bg-white p-4 text-[#17233b] shadow-2xl sm:p-7">
                         <div className="mb-5 flex justify-between">
                             <h2 className="text-2xl font-bold">
                                 {edit ? 'Edit Schedule' : 'Add Class Schedule'}
@@ -444,15 +444,15 @@ export default function Schedules() {
                                     />
                                 </Field>
                             </div>
-                            <fieldset>
+                            <fieldset className="min-w-0">
                                 <legend className="mb-2 text-lg font-medium">
                                     Days
                                 </legend>
-                                <div className="flex flex-wrap gap-4">
+                                <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-3">
                                     {DAYS.map((d, i) => (
                                         <label
                                             key={d}
-                                            className="flex items-center gap-1.5 text-lg"
+                                            className="flex min-h-10 items-center gap-2 text-base font-medium text-slate-900 sm:text-lg"
                                         >
                                             <input
                                                 type="checkbox"
@@ -532,23 +532,23 @@ export default function Schedules() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex justify-end gap-4 border-t pt-5">
+                            <div className="flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end sm:gap-4">
                                 {submitError && (
-                                    <p className="mr-auto self-center text-sm font-medium text-red-600">
+                                    <p className="min-w-0 text-sm leading-5 font-medium break-words text-red-700 sm:mr-auto sm:self-center">
                                         {submitError}
                                     </p>
                                 )}
                                 <button
                                     type="button"
                                     onClick={() => close()}
-                                    className="rounded-xl bg-gray-100 px-6 py-3 text-lg"
+                                    className="min-h-11 w-full rounded-xl bg-gray-100 px-6 py-3 text-base font-semibold text-slate-900 sm:w-auto sm:text-lg"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={busy}
-                                    className="rounded-lg bg-[#970027] px-5 py-3 text-base font-semibold text-white transition hover:bg-[#790020]"
+                                    className="min-h-11 w-full rounded-lg bg-[#970027] px-5 py-3 text-base font-semibold text-white transition hover:bg-[#790020] sm:w-auto"
                                 >
                                     {busy
                                         ? 'Saving…'

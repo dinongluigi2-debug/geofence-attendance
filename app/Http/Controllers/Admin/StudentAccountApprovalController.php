@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
@@ -96,7 +97,12 @@ class StudentAccountApprovalController extends Controller
 
         try {
             $this->sendAccessLink($student->fresh());
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::warning('Student approval email delivery failed.', [
+                'student_id' => $student->id,
+                'exception' => $exception::class,
+            ]);
+
             return back()->with('error', 'Account approved, but the access email could not be sent. Check the mail configuration and use Resend access email.');
         }
 
@@ -123,7 +129,12 @@ class StudentAccountApprovalController extends Controller
             Mail::raw('Your CampusTrack student registration was not approved. Reason: '.trim($validated['reason'])."\n\nContact a CampusTrack administrator if you need help submitting a corrected COR.", function ($message) use ($student): void {
                 $message->to($student->email)->subject('CampusTrack student registration decision');
             });
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::warning('Student rejection email delivery failed.', [
+                'student_id' => $student->id,
+                'exception' => $exception::class,
+            ]);
+
             return back()->with('error', 'The rejection and reason were recorded, but the notification email could not be sent. Check the mail configuration.');
         }
 
@@ -132,11 +143,16 @@ class StudentAccountApprovalController extends Controller
 
     public function resend(User $student)
     {
-        abort_unless($student->role === 'student' && strtolower((string) $student->status) === 'Active'
+        abort_unless($student->role === 'student' && strtolower((string) $student->status) === 'active'
             && $student->registration_reviewed_at, 404);
         try {
             $this->sendAccessLink($student);
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::warning('Student password setup email resend failed.', [
+                'student_id' => $student->id,
+                'exception' => $exception::class,
+            ]);
+
             return back()->with('error', 'The email could not be sent. Check the mail configuration and try again.');
         }
 
@@ -152,8 +168,24 @@ class StudentAccountApprovalController extends Controller
 
     private function assertMailDeliveryConfigured(): void
     {
-        if (config('mail.default') === 'log') {
-            throw new RuntimeException('Email delivery is disabled while the log mailer is configured.');
+        $mailer = config('mail.default');
+        if ($this->containsNonDeliveryMailer($mailer)) {
+            throw new RuntimeException('Email delivery is disabled while a non-delivery mailer is configured.');
         }
+    }
+
+    private function containsNonDeliveryMailer(string $mailer): bool
+    {
+        if (in_array($mailer, ['log', 'array'], true)) {
+            return true;
+        }
+
+        foreach ((array) config('mail.mailers.'.$mailer.'.mailers', []) as $fallback) {
+            if ($this->containsNonDeliveryMailer($fallback)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

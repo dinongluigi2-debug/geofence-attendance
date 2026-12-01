@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Schedule;
 use App\Models\User;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -16,25 +17,21 @@ class GuardStudentStatusService
      */
     public function todaySchedules(?CarbonInterface $now = null): Collection
     {
-        $now ??= now('Asia/Manila');
-
-        $todayName = $now->format('D');
+        $now = $this->inCampusTimezone($now);
 
         return Schedule::query()
             ->with([
-                'attendances' => fn ($query) => $query->whereDate('attendance_date', $now->toDateString()),
+                'attendances' => fn ($query) => $query
+                    ->whereDate('attendance_date', '>=', $now->copy()->subDay()->toDateString())
+                    ->whereDate('attendance_date', '<=', $now->toDateString()),
                 'registeredStudents' => function ($query) {
                     $query->where('users.role', 'student');
                     $query->where('users.status', 'Active');
                 },
             ])
             ->get()
-            ->filter(function (Schedule $schedule) use ($todayName): bool {
-                return in_array(
-                    $todayName,
-                    $this->normalizeDays($schedule->days),
-                    true
-                );
+            ->filter(function (Schedule $schedule) use ($now): bool {
+                return $this->scheduleBounds($schedule, $now) !== null;
             })
             ->each(function (Schedule $schedule): void {
                 $section = strtolower(trim((string) $schedule->section));
@@ -43,7 +40,11 @@ class GuardStudentStatusService
                     $schedule->setRelation(
                         'registeredStudents',
                         $schedule->registeredStudents
-                            ->filter(fn (User $student): bool => strtolower(trim((string) $student->section)) === $section)
+                            ->filter(function (User $student) use ($section): bool {
+                                $enrolledSection = $student->pivot?->section ?: $student->section;
+
+                                return strtolower(trim((string) $enrolledSection)) === $section;
+                            })
                             ->values()
                     );
                 }
@@ -57,7 +58,7 @@ class GuardStudentStatusService
     public function getTrackingStudents(
         ?CarbonInterface $now = null
     ): Collection {
-        $now ??= now('Asia/Manila');
+        $now = $this->inCampusTimezone($now);
 
         $schedules = $this->todaySchedules($now);
 
@@ -109,7 +110,7 @@ class GuardStudentStatusService
         ?Collection $schedules = null,
         ?CarbonInterface $now = null
     ): string {
-        $now ??= now('Asia/Manila');
+        $now = $this->inCampusTimezone($now);
 
         $scheduleList = $schedules
             ?? $this->todaySchedules($now);
@@ -191,7 +192,7 @@ class GuardStudentStatusService
         */
 
         if ($activeSchedules->isNotEmpty()) {
-            return 'Vacant / Free';
+            return 'Class Ongoing · Attendance Not Recorded';
         }
 
         /*
@@ -228,7 +229,7 @@ class GuardStudentStatusService
         Collection $schedules,
         ?CarbonInterface $now = null
     ): ?Schedule {
-        $now ??= now('Asia/Manila');
+        $now = $this->inCampusTimezone($now);
 
         return $schedules
             ->filter(
@@ -252,9 +253,9 @@ class GuardStudentStatusService
         Schedule $schedule,
         ?CarbonInterface $now = null
     ): string {
-        $now ??= now('Asia/Manila');
+        $now = $this->inCampusTimezone($now);
 
-        if (! $this->isScheduleOnToday($schedule, $now)) {
+        if ($this->scheduleBounds($schedule, $now) === null) {
             return 'Upcoming';
         }
 
@@ -319,45 +320,12 @@ class GuardStudentStatusService
         Schedule $schedule,
         CarbonInterface $now
     ): bool {
-        if (
-            ! $schedule->start_time ||
-            ! $schedule->end_time
-        ) {
+        $bounds = $this->scheduleBounds($schedule, $now);
+        if ($bounds === null) {
             return false;
         }
 
-        if (! $this->isScheduleOnToday($schedule, $now)) {
-            return false;
-        }
-
-        try {
-            $start = Carbon::parse(
-                $now->toDateString()
-                .' '
-                .$schedule->start_time,
-                'Asia/Manila'
-            );
-
-            $end = Carbon::parse(
-                $now->toDateString()
-                .' '
-                .$schedule->end_time,
-                'Asia/Manila'
-            );
-        } catch (\Throwable) {
-            return false;
-        }
-
-        /*
-         * IMPORTANT:
-         * Do not use named parameter "inclusive:" here.
-         * Your installed Carbon version does not support that named parameter.
-         */
-        return $now->between(
-            $start,
-            $end,
-            true
-        );
+        return CarbonImmutable::instance($now)->between($bounds[0], $bounds[1], true);
     }
 
     /**
@@ -367,29 +335,53 @@ class GuardStudentStatusService
         Schedule $schedule,
         CarbonInterface $now
     ): bool {
-        if (
-            ! $schedule->start_time ||
-            ! $schedule->end_time
-        ) {
-            return false;
-        }
-
         if (! $this->isScheduleOnToday($schedule, $now)) {
             return false;
         }
 
-        try {
-            $end = Carbon::parse(
-                $now->toDateString()
-                .' '
-                .$schedule->end_time,
-                'Asia/Manila'
-            );
-        } catch (\Throwable) {
+        $bounds = $this->scheduleBounds($schedule, $now);
+        if ($bounds === null) {
             return false;
         }
 
-        return $now->gt($end);
+        return CarbonImmutable::instance($now)->gt($bounds[1]);
+    }
+
+    /** Return today's class interval or its active overnight continuation. */
+    private function scheduleBounds(Schedule $schedule, CarbonInterface $now): ?array
+    {
+        if (! $schedule->start_time || ! $schedule->end_time) {
+            return null;
+        }
+
+        $now = CarbonImmutable::instance($now)->setTimezone('Asia/Manila');
+        $startTime = substr((string) $schedule->start_time, 0, 8);
+        $endTime = substr((string) $schedule->end_time, 0, 8);
+        $overnight = $endTime < $startTime;
+        $days = $this->normalizeDays($schedule->days);
+        $today = in_array($now->format('D'), $days, true);
+        $previousDay = in_array($now->copy()->subDay()->format('D'), $days, true);
+
+        if ($today) {
+            $date = $now->toDateString();
+        } elseif ($overnight && $previousDay && $now->format('H:i:s') <= $endTime) {
+            $date = $now->copy()->subDay()->toDateString();
+        } else {
+            return null;
+        }
+
+        try {
+            $start = CarbonImmutable::parse($date.' '.$startTime, 'Asia/Manila');
+            $end = CarbonImmutable::parse($date.' '.$endTime, 'Asia/Manila');
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($overnight) {
+            $end = $end->addDay();
+        }
+
+        return [$start, $end];
     }
 
     /**
@@ -401,15 +393,20 @@ class GuardStudentStatusService
         CarbonInterface $now
     ): ?Attendance {
         $today = $now->toDateString();
+        $bounds = $this->scheduleBounds($schedule, $now);
+        $sessionDate = $bounds ? $bounds[0]->toDateString() : $today;
 
         if ($schedule->relationLoaded('attendances')) {
-            return $schedule->attendances->firstWhere('student_id', $student->id);
+            return $schedule->attendances->first(fn (Attendance $attendance): bool =>
+                $attendance->student_id === $student->id
+                && ($attendance->attendance_date?->toDateString() ?? $attendance->created_at?->toDateString()) === $sessionDate
+            );
         }
 
         return Attendance::query()
             ->where('schedule_id', $schedule->id)
             ->where('student_id', $student->id)
-            ->whereDate('attendance_date', $today)
+            ->whereDate('attendance_date', $sessionDate)
             ->first();
     }
 
@@ -494,5 +491,12 @@ class GuardStudentStatusService
         } catch (\Throwable) {
             return (string) $time;
         }
+    }
+
+    private function inCampusTimezone(?CarbonInterface $now): CarbonImmutable
+    {
+        return $now
+            ? CarbonImmutable::instance($now)->setTimezone('Asia/Manila')
+            : CarbonImmutable::now('Asia/Manila');
     }
 }

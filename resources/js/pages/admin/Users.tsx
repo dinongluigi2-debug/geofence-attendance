@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Pencil, Plus, Search, X } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import ProfileAvatar from '@/components/profile-avatar';
 
@@ -53,6 +53,7 @@ export default function Users() {
     const [year, setYear] = useState('All Years');
     const [section, setSection] = useState('All Sections');
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
 
     const [assignYear, setAssignYear] = useState('');
     const [assignSection, setAssignSection] = useState('');
@@ -256,6 +257,33 @@ export default function Users() {
         );
     }
 
+    function deleteUser() {
+        if (!deleteTarget || mutation.current) {
+            return;
+        }
+
+        mutation.current = true;
+        setBusy(true);
+        setFormError('');
+        router.delete(`/admin/users/${deleteTarget.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setDeleteTarget(null);
+                setShowModal(false);
+                setEditingId(null);
+            },
+            onError: (errors) =>
+                setFormError(
+                    Object.values(errors)[0] ??
+                        'The account could not be deactivated.',
+                ),
+            onFinish: () => {
+                mutation.current = false;
+                setBusy(false);
+            },
+        });
+    }
+
     return (
         <>
             <Head title="Users" />
@@ -450,7 +478,7 @@ export default function Users() {
                     all matching students will receive the selected adviser.
                 </p>
                 <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-                    <table className="w-full min-w-[900px] table-fixed text-left">
+                    <table className="w-full min-w-[980px] text-left">
                         <thead className="bg-gray-50 text-sm font-bold tracking-wide text-gray-600 uppercase">
                             <tr>
                                 <th className="w-[26%] px-6 py-5">User</th>
@@ -458,8 +486,8 @@ export default function Users() {
                                 <th className="w-[10%] px-6 py-5">Year</th>
                                 <th className="w-[10%] px-6 py-5">Section</th>
                                 <th className="w-[19%] px-6 py-5">Adviser</th>
-                                <th className="w-[12%] px-6 py-5">Status</th>
-                                <th className="w-[10%] px-6 py-5">Actions</th>
+                                <th className="w-[130px] px-6 py-5">Status</th>
+                                <th className="w-[160px] px-6 py-5">Actions</th>
                             </tr>
                         </thead>
 
@@ -548,7 +576,7 @@ export default function Users() {
                                         </td>
 
                                         <td className="px-6 py-5">
-                                            <div className="flex gap-4 text-red-800">
+                                            <div className="flex flex-wrap items-center gap-3 text-red-900">
                                                 <button
                                                     disabled={busy}
                                                     type="button"
@@ -607,6 +635,7 @@ export default function Users() {
                                                 <button
                                                     type="button"
                                                     aria-label={`Edit ${user.name}`}
+                                                    className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
                                                     onClick={() => {
                                                         setEditingId(user.id);
                                                         setForm({
@@ -764,7 +793,7 @@ export default function Users() {
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
                         <form
                             onSubmit={createUser}
-                            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
+                            className="max-h-[90vh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-xl bg-white p-4 shadow-xl sm:p-6"
                         >
                             <div className="mb-5 flex items-center justify-between">
                                 <div>
@@ -978,8 +1007,84 @@ export default function Users() {
                                         ? 'Edit Account'
                                         : 'Create Account'}
                                 </button>
+                                {editingId && (
+                                    <div className="mt-5 border-t border-red-200 pt-4">
+                                        <p className="mb-3 text-sm leading-5 text-slate-700">
+                                            Delete User removes this account
+                                            from active access. Historical
+                                            attendance and class records are
+                                            retained.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => {
+                                                setFormError('');
+                                                setDeleteTarget(
+                                                    users.find(
+                                                        (candidate) =>
+                                                            candidate.id ===
+                                                            editingId,
+                                                    ) ?? null,
+                                                );
+                                            }}
+                                            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-red-700 bg-white px-4 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"
+                                        >
+                                            <Trash2 size={18} />
+                                            Delete User
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </form>
+                    </div>
+                )}
+                {deleteTarget && (
+                    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+                        <section
+                            role="alertdialog"
+                            aria-modal="true"
+                            aria-labelledby="delete-user-title"
+                            className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+                        >
+                            <h2
+                                id="delete-user-title"
+                                className="text-xl font-bold text-red-900"
+                            >
+                                Delete user account?
+                            </h2>
+                            <p className="mt-3 break-words text-slate-800">
+                                Deactivate <strong>{deleteTarget.name}</strong>{' '}
+                                ({deleteTarget.email})? Their attendance and
+                                class history will be retained.
+                            </p>
+                            {formError && (
+                                <p
+                                    role="alert"
+                                    className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-900"
+                                >
+                                    {formError}
+                                </p>
+                            )}
+                            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setDeleteTarget(null)}
+                                    className="min-h-11 rounded-lg border border-slate-300 px-4 font-semibold text-slate-800"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={deleteUser}
+                                    className="min-h-11 rounded-lg bg-red-800 px-4 font-semibold text-white hover:bg-red-900 disabled:opacity-50"
+                                >
+                                    {busy ? 'Deleting…' : 'Confirm Delete User'}
+                                </button>
+                            </div>
+                        </section>
                     </div>
                 )}
             </div>
