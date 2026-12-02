@@ -14,7 +14,7 @@ class EnsureActiveAccount
 
         if ($user && strtolower((string) $user->status) === 'pending'
             && $user->role === 'student'
-            && ! $request->routeIs('student.account-status', 'logout')) {
+            && ! $request->routeIs('student.account-status', 'student.cor.resubmit', 'logout')) {
             return redirect()->route('student.account-status');
         }
 

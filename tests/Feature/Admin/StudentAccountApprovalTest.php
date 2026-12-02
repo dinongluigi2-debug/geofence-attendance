@@ -5,8 +5,10 @@ namespace Tests\Feature\Admin;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class StudentAccountApprovalTest extends TestCase
@@ -91,5 +93,36 @@ class StudentAccountApprovalTest extends TestCase
         $this->actingAs($admin)->post('/admin/account-approvals/'.$student->id.'/resend')
             ->assertRedirect()->assertSessionHas('error');
         Notification::assertNothingSent();
+    }
+
+    public function test_pending_student_can_resubmit_a_missing_cor_and_admin_can_download_it(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->create(['role' => 'admin', 'status' => 'Active']);
+        $student = User::factory()->create(['role' => 'student', 'status' => 'Pending']);
+
+        $this->actingAs($student)->get('/student/account-status')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('student/AccountStatus')
+                ->where('corAvailable', false)
+                ->where('corMissing', true));
+
+        $this->actingAs($student)->post('/student/cor', [
+            'cor' => UploadedFile::fake()->create('registration.pdf', 150, 'application/pdf'),
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $student->refresh();
+        $this->assertNotNull($student->cor_document_path);
+        Storage::disk('local')->assertExists($student->cor_document_path);
+
+        $this->actingAs($admin)->get('/admin/account-approvals')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/AccountApprovals')
+                ->where('students.data.0.hasCor', true));
+
+        $this->actingAs($admin)->get('/admin/account-approvals/'.$student->id.'/cor')->assertOk();
+        $this->actingAs($student)->get('/admin/account-approvals/'.$student->id.'/cor')->assertForbidden();
     }
 }

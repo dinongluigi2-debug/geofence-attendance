@@ -153,7 +153,11 @@ export default function Login({
 
             {/* STATUS */}
             {status && (
-                <div className="mt-4 text-center text-sm font-medium text-green-600">
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="mt-4 text-center text-sm font-medium text-green-600"
+                >
                     {status}
                 </div>
             )}

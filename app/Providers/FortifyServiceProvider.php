@@ -35,7 +35,8 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Fortify::authenticateUsing(function (Request $request) {
-            $user = User::where('email', $request->input('email'))->first();
+            $email = Str::lower(trim((string) $request->input('email')));
+            $user = User::whereRaw('LOWER(email) = ?', [$email])->first();
 
             return $user && strtolower((string) $user->status) === 'active' && Hash::check($request->input('password'), $user->password)
                 ? $user : null;

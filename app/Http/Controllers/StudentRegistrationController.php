@@ -7,6 +7,7 @@ use App\Models\StudentRegistrationLink;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,6 +29,52 @@ class StudentRegistrationController extends Controller
             ],
             'alreadyRegistered' => false, 'registration' => null,
         ]);
+    }
+
+    public function resubmitCor(Request $request): RedirectResponse
+    {
+        $student = $request->user();
+        abort_unless($student && $student->role === 'student', 403);
+
+        $validated = $request->validate([
+            'cor' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        ]);
+
+        $disk = null;
+        $oldPath = $student->cor_document_path;
+        $path = null;
+
+        try {
+            $disk = Storage::disk(config('campustrack.cor_disk', 'local'));
+            $path = $disk->putFileAs(
+                'student-cor/'.$student->id,
+                $validated['cor'],
+                bin2hex(random_bytes(24)).'.'.$validated['cor']->extension()
+            );
+
+            if (! $path) {
+                return back()->withErrors(['cor' => 'The COR could not be saved securely. Please try again.']);
+            }
+
+            $student->forceFill(['cor_document_path' => $path])->save();
+        } catch (\Throwable $exception) {
+            if ($path && $disk) {
+                $disk->delete($path);
+            }
+            report($exception);
+
+            return back()->withErrors(['cor' => 'The COR could not be saved securely. Please try again.']);
+        }
+
+        if ($oldPath && $oldPath !== $path) {
+            try {
+                $disk?->delete($oldPath);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return back()->with('success', 'Your COR was uploaded securely and is ready for administrator review.');
     }
 
     public function validateToken(Request $request): RedirectResponse

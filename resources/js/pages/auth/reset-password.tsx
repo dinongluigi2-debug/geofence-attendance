@@ -31,6 +31,7 @@ export default function ResetPassword({ token, email }: Props) {
                                 type="email"
                                 name="email"
                                 autoComplete="email"
+                                required
                                 value={email}
                                 className="mt-1 block w-full"
                                 readOnly
@@ -47,6 +48,7 @@ export default function ResetPassword({ token, email }: Props) {
                                 id="password"
                                 name="password"
                                 autoComplete="new-password"
+                                required
                                 className="mt-1 block w-full"
                                 autoFocus
                                 placeholder="Password"
@@ -62,6 +64,7 @@ export default function ResetPassword({ token, email }: Props) {
                                 id="password_confirmation"
                                 name="password_confirmation"
                                 autoComplete="new-password"
+                                required
                                 className="mt-1 block w-full"
                                 placeholder="Confirm password"
                             />
@@ -78,7 +81,9 @@ export default function ResetPassword({ token, email }: Props) {
                             data-test="reset-password-button"
                         >
                             {processing && <Spinner />}
-                            Reset password
+                            {processing
+                                ? 'Resetting password…'
+                                : 'Reset password'}
                         </Button>
                     </div>
                 )}

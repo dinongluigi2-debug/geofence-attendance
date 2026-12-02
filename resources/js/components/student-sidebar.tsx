@@ -4,6 +4,7 @@ import {
     ClipboardList,
     Home,
     LogOut,
+    ShieldCheck,
     UserRound,
 } from 'lucide-react';
 import ProfileAvatar from '@/components/profile-avatar';
@@ -31,6 +32,11 @@ const items = [
         label: 'Complete Student Profile',
         href: '/student/registration',
         icon: UserRound,
+    },
+    {
+        label: 'Account Status',
+        href: '/student/account-status',
+        icon: ShieldCheck,
     },
 ];
 
@@ -150,7 +156,7 @@ export default function StudentSidebar() {
                             }`}
                         >
                             <Icon size={20} strokeWidth={1.9} />
-                            <span className="max-w-full whitespace-normal text-center">
+                            <span className="max-w-full text-center whitespace-normal">
                                 {label}
                             </span>
                         </Link>

@@ -37,7 +37,7 @@ class StudentMiddleware
             abort(403, 'Student account approval is pending.');
         }
 
-        if ($status === 'pending' && ! $request->routeIs('student.account-status')) {
+        if ($status === 'pending' && ! $request->routeIs('student.account-status', 'student.cor.resubmit')) {
             return redirect()->route('student.account-status');
         }
 

@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -16,6 +19,7 @@ class RegistrationTest extends TestCase
         parent::setUp();
 
         $this->skipUnlessFortifyHas(Features::registration());
+        Storage::fake('local');
     }
 
     public function test_registration_screen_can_be_rendered()
@@ -32,15 +36,19 @@ class RegistrationTest extends TestCase
             'email' => 'Test.User@Example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'cor' => UploadedFile::fake()->create('registration.pdf', 150, 'application/pdf'),
         ]);
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('student.dashboard', absolute: false));
         $this->assertDatabaseHas('users', [
-            'email' => 'Test.User@Example.com',
+            'email' => 'test.user@example.com',
             'role' => 'student',
             'status' => 'Pending',
         ]);
+        $student = User::query()->where('email', 'test.user@example.com')->firstOrFail();
+        $this->assertNotNull($student->cor_document_path);
+        Storage::disk('local')->assertExists($student->cor_document_path);
     }
 
     public function test_password_mismatch_is_reported_on_confirmation_field(): void
@@ -50,6 +58,7 @@ class RegistrationTest extends TestCase
             'email' => 'mismatch@example.com',
             'password' => 'password',
             'password_confirmation' => 'different-password',
+            'cor' => UploadedFile::fake()->create('registration.pdf', 150, 'application/pdf'),
         ]);
 
         $response->assertRedirect('/register')
@@ -66,6 +75,7 @@ class RegistrationTest extends TestCase
             'email' => 'pending@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'cor' => UploadedFile::fake()->create('registration.pdf', 150, 'application/pdf'),
         ]);
 
         $this->get(route('student.dashboard'))

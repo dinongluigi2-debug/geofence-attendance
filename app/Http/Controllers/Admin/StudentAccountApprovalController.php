@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -40,8 +41,8 @@ class StudentAccountApprovalController extends Controller
                 'reviewer' => $student->registrationReviewer?->name,
                 'rejectionReason' => $student->registration_rejection_reason,
                 'reviewNotes' => $student->registration_review_notes,
-                'hasCor' => (bool) $student->cor_document_path && Storage::disk('local')->exists($student->cor_document_path),
-                'corMissing' => (bool) $student->cor_document_path && ! Storage::disk('local')->exists($student->cor_document_path),
+                'hasCor' => (bool) $student->cor_document_path && $this->corDisk()->exists($student->cor_document_path),
+                'corMissing' => ! $student->cor_document_path || ! $this->corDisk()->exists($student->cor_document_path),
             ]);
 
         return Inertia::render('admin/AccountApprovals', ['students' => $students]);
@@ -51,9 +52,9 @@ class StudentAccountApprovalController extends Controller
     {
         abort_unless($student->role === 'student' && $student->cor_document_path
             && Str::startsWith($student->cor_document_path, 'student-cor/'), 404);
-        abort_unless(Storage::disk('local')->exists($student->cor_document_path), 404);
+        abort_unless($this->corDisk()->exists($student->cor_document_path), 404);
 
-        return Storage::disk('local')->download($student->cor_document_path, 'student-cor-'.$student->id.'.'.pathinfo($student->cor_document_path, PATHINFO_EXTENSION), [
+        return $this->corDisk()->download($student->cor_document_path, 'student-cor-'.$student->id.'.'.pathinfo($student->cor_document_path, PATHINFO_EXTENSION), [
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -69,7 +70,7 @@ class StudentAccountApprovalController extends Controller
         if (strtolower((string) $student->status) !== 'pending') {
             throw ValidationException::withMessages(['student' => 'Only pending student accounts can be approved.']);
         }
-        $hasCor = $student->cor_document_path && Storage::disk('local')->exists($student->cor_document_path);
+        $hasCor = $student->cor_document_path && $this->corDisk()->exists($student->cor_document_path);
         $notes = $hasCor
             ? (! empty($validated['cor_reviewed']) ? 'COR document reviewed by administrator.' : null)
             : (filled($validated['manual_verification_details'] ?? null)
@@ -164,6 +165,11 @@ class StudentAccountApprovalController extends Controller
         $this->assertMailDeliveryConfigured();
         $token = Password::broker()->createToken($student);
         $student->sendPasswordResetNotification($token);
+    }
+
+    private function corDisk(): Filesystem
+    {
+        return Storage::disk(config('campustrack.cor_disk', 'local'));
     }
 
     private function assertMailDeliveryConfigured(): void

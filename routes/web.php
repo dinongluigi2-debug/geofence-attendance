@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\StudentAccountApprovalController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AdvisoryStudentsController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\ClassRegistrationController;
 use App\Http\Controllers\GuardDashboardController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\StudentPortalController;
 use App\Http\Controllers\StudentRegistrationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
 
@@ -531,7 +533,10 @@ Route::middleware([
         Route::get('/account-status', fn (Request $request) => Inertia::render('student/AccountStatus', [
             'status' => strtolower((string) $request->user()->status),
             'rejectionReason' => $request->user()->registration_rejection_reason,
+            'corAvailable' => (bool) $request->user()->cor_document_path && Storage::disk(config('campustrack.cor_disk', 'local'))->exists($request->user()->cor_document_path),
+            'corMissing' => ! $request->user()->cor_document_path || ! Storage::disk(config('campustrack.cor_disk', 'local'))->exists($request->user()->cor_document_path),
         ]))->name('account-status');
+        Route::post('/cor', [StudentRegistrationController::class, 'resubmitCor'])->middleware('throttle:5,1')->name('cor.resubmit');
         Route::get('/registration', [StudentRegistrationController::class, 'index'])->name('registration.index');
         Route::post('/registration/validate', [StudentRegistrationController::class, 'validateToken'])->name('registration.validate');
         Route::post('/registration', [StudentRegistrationController::class, 'storeFromPortal'])->name('registration.store');
@@ -711,8 +716,11 @@ Route::get('/admin/registrations', [PortalMonitoringController::class, 'registra
 
 // Keep Fortify's reset flow while converting mail or broker failures into a safe form error.
 Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
-    ->middleware('guest')
+    ->middleware(['guest', 'throttle:5,1'])
     ->name('password.email');
+Route::post('/reset-password', [NewPasswordController::class, 'store'])
+    ->middleware(['guest', 'throttle:5,1'])
+    ->name('password.update');
 
 Route::middleware(['auth', 'student'])->prefix('student/notifications')->name('student.notifications.')->group(function () {
     Route::get('/', [StudentNotificationController::class, 'index'])->name('index');

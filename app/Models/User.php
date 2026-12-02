@@ -79,6 +79,11 @@ class User extends Authenticatable
         );
     }
 
+    public function setEmailAttribute(string $value): void
+    {
+        $this->attributes['email'] = strtolower(trim($value));
+    }
+
     public function setRoleAttribute(
         string $value
     ): void {

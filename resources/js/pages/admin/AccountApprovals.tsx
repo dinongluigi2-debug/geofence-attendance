@@ -119,8 +119,8 @@ export default function AccountApprovals() {
                                     ) : (
                                         <span className="text-sm text-amber-800">
                                             {student.corMissing
-                                                ? 'Submitted COR file is missing'
-                                                : 'No COR was submitted'}
+                                                ? 'No COR file is available. Ask the student to open Account Status and submit it again.'
+                                                : 'No COR file is available for review.'}
                                         </span>
                                     )}
                                 </div>

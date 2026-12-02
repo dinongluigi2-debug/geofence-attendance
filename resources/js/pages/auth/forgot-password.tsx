@@ -15,7 +15,11 @@ export default function ForgotPassword({ status }: { status?: string }) {
             <Head title="Forgot password" />
 
             {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
+                <div
+                    role="status"
+                    aria-live="polite"
+                    className="mb-4 text-center text-sm font-medium text-green-600"
+                >
                     {status}
                 </div>
             )}
@@ -30,16 +34,22 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                     id="email"
                                     type="email"
                                     name="email"
-                                    autoComplete="off"
+                                    autoComplete="email"
+                                    required
                                     autoFocus
                                     placeholder="email@example.com"
                                 />
+                                <p className="text-sm leading-5 text-muted-foreground">
+                                    If an account matches this address, we will
+                                    send a time-limited reset link.
+                                </p>
 
                                 <InputError message={errors.email} />
                             </div>
 
                             <div className="my-6 flex items-center justify-start">
                                 <Button
+                                    type="submit"
                                     className="w-full"
                                     disabled={processing}
                                     data-test="email-password-reset-link-button"
@@ -47,7 +57,9 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                     {processing && (
                                         <LoaderCircle className="h-4 w-4 animate-spin" />
                                     )}
-                                    Email password reset link
+                                    {processing
+                                        ? 'Sending reset link…'
+                                        : 'Email password reset link'}
                                 </Button>
                             </div>
                         </>
