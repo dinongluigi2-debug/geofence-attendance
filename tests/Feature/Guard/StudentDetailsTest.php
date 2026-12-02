@@ -5,6 +5,8 @@ namespace Tests\Feature\Guard;
 use App\Models\Attendance;
 use App\Models\Schedule;
 use App\Models\User;
+use App\Services\GuardStudentStatusService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -159,8 +161,8 @@ class StudentDetailsTest extends TestCase
             'section' => '4C', 'days' => ['Wednesday'], 'start_time' => '09:00:00', 'end_time' => '10:00:00',
         ]);
         $student->registeredSchedules()->attach($schedule->id, ['section' => '4C', 'status' => 'active']);
-        $service = app(\App\Services\GuardStudentStatusService::class);
-        $nowUtc = \Carbon\CarbonImmutable::parse('2026-10-07 01:30:00', 'UTC');
+        $service = app(GuardStudentStatusService::class);
+        $nowUtc = CarbonImmutable::parse('2026-10-07 01:30:00', 'UTC');
         $todaySchedules = $service->todaySchedules($nowUtc);
 
         $this->assertTrue($todaySchedules->contains('id', $schedule->id));
@@ -179,8 +181,8 @@ class StudentDetailsTest extends TestCase
             'section' => '4C', 'days' => ['Tuesday'], 'start_time' => '23:00:00', 'end_time' => '01:00:00',
         ]);
         $student->registeredSchedules()->attach($schedule->id, ['section' => '4C', 'status' => 'active']);
-        $service = app(\App\Services\GuardStudentStatusService::class);
-        $afterMidnightUtc = \Carbon\CarbonImmutable::parse('2026-10-06 16:30:00', 'UTC');
+        $service = app(GuardStudentStatusService::class);
+        $afterMidnightUtc = CarbonImmutable::parse('2026-10-06 16:30:00', 'UTC');
         $todaySchedules = $service->todaySchedules($afterMidnightUtc);
 
         $this->assertTrue($todaySchedules->contains('id', $schedule->id));

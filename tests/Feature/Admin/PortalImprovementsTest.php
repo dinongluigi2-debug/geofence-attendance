@@ -34,8 +34,7 @@ class PortalImprovementsTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/users')->assertInertia(fn (Assert $page) => $page
             ->has('users', 2)
-            ->where('users', fn ($users) => $users->contains(fn ($row) =>
-                $row['id'] === $student->id
+            ->where('users', fn ($users) => $users->contains(fn ($row) => $row['id'] === $student->id
                 && $row['requiresApprovalReview'] === true
                 && ! array_key_exists('cor_document_path', $row))));
 

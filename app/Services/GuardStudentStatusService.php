@@ -397,8 +397,7 @@ class GuardStudentStatusService
         $sessionDate = $bounds ? $bounds[0]->toDateString() : $today;
 
         if ($schedule->relationLoaded('attendances')) {
-            return $schedule->attendances->first(fn (Attendance $attendance): bool =>
-                $attendance->student_id === $student->id
+            return $schedule->attendances->first(fn (Attendance $attendance): bool => $attendance->student_id === $student->id
                 && ($attendance->attendance_date?->toDateString() ?? $attendance->created_at?->toDateString()) === $sessionDate
             );
         }
