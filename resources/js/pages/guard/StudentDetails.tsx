@@ -64,7 +64,9 @@ export default function StudentDetails() {
                                     <dt className="font-semibold text-gray-500">
                                         {label}
                                     </dt>
-                                    <dd className="mt-1">{value || 'Not set'}</dd>
+                                    <dd className="mt-1">
+                                        {value || 'Not set'}
+                                    </dd>
                                 </div>
                             ))}
                         </dl>
@@ -76,8 +78,8 @@ export default function StudentDetails() {
                         </h2>
                         <p className="mt-1 text-sm text-gray-500">
                             Only active class schedules and today’s status are
-                            shown. Historical attendance is not available in
-                            the Guard Portal.
+                            shown. Historical attendance is not available in the
+                            Guard Portal.
                         </p>
                         <div className="mt-4 space-y-3">
                             {schedules.map((item) => (
@@ -95,8 +97,8 @@ export default function StudentDetails() {
                                     </div>
                                     <p className="mt-2 text-sm text-gray-600">
                                         Section: {item.section || 'Not set'} ·{' '}
-                                        {item.days.join(', ') || 'Days not set'} ·{' '}
-                                        {item.start_time}-{item.end_time}
+                                        {item.days.join(', ') || 'Days not set'}{' '}
+                                        · {item.start_time}-{item.end_time}
                                     </p>
                                     {(item.state === 'Ongoing' ||
                                         item.state === 'Pending') && (
@@ -107,7 +109,9 @@ export default function StudentDetails() {
                                     )}
                                     <p className="mt-2 text-sm">
                                         Today’s attendance:{' '}
-                                        <strong>{item.attendance_status}</strong>
+                                        <strong>
+                                            {item.attendance_status}
+                                        </strong>
                                     </p>
                                 </article>
                             ))}

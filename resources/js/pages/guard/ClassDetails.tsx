@@ -60,7 +60,8 @@ export default function GuardClassDetailsPage() {
                                     <Clock3 size={16} /> Time
                                 </dt>
                                 <dd className="mt-1">
-                                    {classDetails.startTime} – {classDetails.endTime}
+                                    {classDetails.startTime} –{' '}
+                                    {classDetails.endTime}
                                 </dd>
                             </div>
                             <div>
@@ -88,24 +89,43 @@ export default function GuardClassDetailsPage() {
                         </dl>
                     </section>
                     <section className="rounded-2xl border border-[#ecd9dc] bg-white p-5 shadow-sm">
-                        <h2 className="text-lg font-bold">Today’s attendance summary</h2>
+                        <h2 className="text-lg font-bold">
+                            Today’s attendance summary
+                        </h2>
                         <div className="mt-4 grid gap-3 sm:grid-cols-3">
                             {[
-                                ['Present', statistics.present, 'text-emerald-700'],
+                                [
+                                    'Present',
+                                    statistics.present,
+                                    'text-emerald-700',
+                                ],
                                 ['Late', statistics.late, 'text-amber-700'],
-                                ['Not recorded / absent', statistics.absent, 'text-rose-700'],
+                                [
+                                    'Not recorded / absent',
+                                    statistics.absent,
+                                    'text-rose-700',
+                                ],
                             ].map(([label, value, color]) => (
-                                <div key={label} className="rounded-xl bg-gray-50 p-4">
-                                    <p className="text-sm font-medium text-gray-600">{label}</p>
-                                    <p className={`mt-2 text-2xl font-bold ${color}`}>{value}</p>
+                                <div
+                                    key={label}
+                                    className="rounded-xl bg-gray-50 p-4"
+                                >
+                                    <p className="text-sm font-medium text-gray-600">
+                                        {label}
+                                    </p>
+                                    <p
+                                        className={`mt-2 text-2xl font-bold ${color}`}
+                                    >
+                                        {value}
+                                    </p>
                                 </div>
                             ))}
                         </div>
                         <p className="mt-4 text-sm leading-6 text-gray-600">
                             Student details are available only through a name or
-                            student-number inquiry. Confirm the requester’s identity
-                            and authority under campus procedure before searching or
-                            sharing any result.
+                            student-number inquiry. Confirm the requester’s
+                            identity and authority under campus procedure before
+                            searching or sharing any result.
                         </p>
                         <Link
                             href="/guard/student-tracking"
